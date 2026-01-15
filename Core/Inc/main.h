@@ -61,6 +61,10 @@ void Error_Handler(void);
 #define LED1_GPIO_Port GPIOC
 #define OUT9_Pin GPIO_PIN_0
 #define OUT9_GPIO_Port GPIOC
+#define NTC3_Pin GPIO_PIN_0
+#define NTC3_GPIO_Port GPIOA
+#define NTC4_Pin GPIO_PIN_1
+#define NTC4_GPIO_Port GPIOA
 #define CAN1_CS_Pin GPIO_PIN_2
 #define CAN1_CS_GPIO_Port GPIOA
 #define CAN1_RST_Pin GPIO_PIN_4

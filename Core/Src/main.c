@@ -20,9 +20,11 @@
 #include "main.h"
 #include "adc.h"
 #include "can.h"
+#include "dma.h"
 #include "i2c.h"
 #include "usart.h"
 #include "spi.h"
+#include "tim.h"
 #include "gpio.h"
 
 /* Private includes ----------------------------------------------------------*/
@@ -37,7 +39,38 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
+#define OUT1(x) HAL_GPIO_WritePin(OUT1_GPIO_Port, OUT1_Pin, x)
+#define OUT2(x) HAL_GPIO_WritePin(OUT2_GPIO_Port, OUT2_Pin, x)
+#define OUT3(x) HAL_GPIO_WritePin(OUT3_GPIO_Port, OUT3_Pin, x)
+#define OUT4(x) HAL_GPIO_WritePin(OUT4_GPIO_Port, OUT4_Pin, x)
+#define OUT5(x) HAL_GPIO_WritePin(OUT5_GPIO_Port, OUT5_Pin, x)
+#define OUT6(x) HAL_GPIO_WritePin(OUT6_GPIO_Port, OUT6_Pin, x)
+#define OUT7(x) HAL_GPIO_WritePin(OUT7_GPIO_Port, OUT7_Pin, x)
+#define OUT8(x) HAL_GPIO_WritePin(OUT8_GPIO_Port, OUT8_Pin, x)
+#define OUT9(x) HAL_GPIO_WritePin(OUT9_GPIO_Port, OUT9_Pin, x)
 
+#define LED1(x) HAL_GPIO_WritePin(LED1_GPIO_Port, LED1_Pin, x)
+
+#define IN1() HAL_GPIO_ReadPin(IN1_GPIO_Port, IN1_Pin)
+#define IN2() HAL_GPIO_ReadPin(IN2_GPIO_Port, IN2_Pin)
+
+#define CLK_UP HAL_GPIO_WritePin(TM_CLK_GPIO_Port, TM_CLK_Pin, SET)
+#define CLK_DN HAL_GPIO_WritePin(TM_CLK_GPIO_Port, TM_CLK_Pin, RESET)
+#define DIO_UP HAL_GPIO_WritePin(TM_DATA_GPIO_Port, TM_DATA_Pin, SET)
+#define DIO_DN HAL_GPIO_WritePin(TM_DATA_GPIO_Port, TM_DATA_Pin, RESET)
+
+#define TM16XX_CMD_DATA_AUTO 0x40
+#define TM16XX_CMD_DATA_READ 0x42     // command to read data used on two wire interfaces of TM1637
+#define TM16XX_CMD_DATA_FIXED 0x44
+#define TM16XX_CMD_DISPLAY 0x80
+#define TM16XX_CMD_ADDRESS 0xC0
+
+#define TM1650_DISPMODE_4x8 0x01
+#define TM1650_DISPMODE_4x7 0x09
+
+#define TM1650_CMD_MODE  0x48
+#define TM1650_CMD_DATA_READ  0x4F		// 0x4F is compatible with FD650 FD650B, TM1650 datasheet mentions both 0x49 and 0x4F, see pull request #19
+#define TM1650_CMD_ADDRESS  0x68
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -48,7 +81,17 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
+CAN_TxHeaderTypeDef TxHeader;
+uint8_t TxData[8];
+uint32_t TxMailbox;
 
+CAN_RxHeaderTypeDef RxHeader;
+uint8_t RxData[8];
+
+CAN_FilterTypeDef canFilterConfig;
+
+uint8_t datacheck = 0;
+uint8_t inputs[2] = {0};
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -59,6 +102,99 @@ void SystemClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+void setDio(uint8_t io) {
+  GPIO_InitTypeDef GPIO_InitStruct = {0};
+
+  if(io == 1) {
+    /*Configure GPIO pin : tm_dio_Pin */
+    GPIO_InitStruct.Pin = TM_DATA_Pin;
+    GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+    GPIO_InitStruct.Pull = GPIO_PULLUP;
+    HAL_GPIO_Init(TM_DATA_GPIO_Port, &GPIO_InitStruct);
+  } else {
+    /*Configure GPIO pin : tm_dio_Pin */
+	GPIO_InitStruct.Pin = TM_DATA_Pin;
+	GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+	GPIO_InitStruct.Pull = GPIO_NOPULL;
+	GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
+	HAL_GPIO_Init(TM_DATA_GPIO_Port, &GPIO_InitStruct);
+  }
+}
+
+void delay_us(uint32_t us) {
+	uint32_t start = TIM6->CNT;
+	uint32_t duration = us * 64;
+	while(TIM6->CNT - start < duration);
+}
+
+void tm_start() {
+	DIO_UP;
+	CLK_UP;
+	delay_us(100);
+	DIO_DN;
+	CLK_DN;
+	delay_us(100);
+}
+
+void tm_stop() {
+	DIO_DN;
+	CLK_DN;
+	delay_us(100);
+	CLK_UP;
+	DIO_UP;
+	delay_us(100);
+}
+
+void tm_send(uint8_t data) {
+	for(uint8_t i = 0; i < 8; i++) {
+		CLK_DN;
+		delay_us(100);
+		data & 0x80 ? DIO_UP : DIO_DN;
+		delay_us(100);
+		data <<= 1;
+		CLK_UP;
+		delay_us(100);
+	}
+	delay_us(200);
+
+	CLK_DN;
+	setDio(1);
+	delay_us(100);
+	CLK_UP;
+	delay_us(100);
+	uint8_t ack = HAL_GPIO_ReadPin(TM_DATA_GPIO_Port, TM_DATA_Pin);
+	if (ack == 0)
+	  DIO_DN;
+	setDio(0);
+}
+
+void tm_send_command(uint8_t cmd) {
+	tm_start();
+	tm_send(cmd);
+	tm_stop();
+}
+
+void tm_send_data(uint8_t address, uint8_t data) {
+	tm_send_command(TM16XX_CMD_DATA_FIXED);							// use fixed addressing for data
+	tm_start();
+	tm_send(TM1650_CMD_ADDRESS | address<<1);						// address command + address
+	tm_send(data);
+	tm_stop();
+}
+
+void clearDisplay() {
+	for (uint8_t i = 0; i < 1; i++) {
+		tm_send_data(i, 0);
+	}
+}
+
+void setupDisplay(uint8_t active, uint8_t intensity) {
+	if(intensity <= 0 || intensity > 7) intensity = 7;
+	tm_start();
+	tm_send(TM1650_CMD_MODE);
+	tm_send( (intensity << 4) | (active ? 0x01 : 0x00));
+	tm_stop();
+}
 
 /* USER CODE END 0 */
 
@@ -91,6 +227,7 @@ int main(void)
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
+  MX_DMA_Init();
   MX_ADC1_Init();
   MX_CAN1_Init();
   MX_I2C1_Init();
@@ -98,7 +235,77 @@ int main(void)
   MX_USART1_UART_Init();
   MX_SPI1_Init();
   MX_SPI2_Init();
+  MX_TIM6_Init();
   /* USER CODE BEGIN 2 */
+
+  // start timer
+  HAL_TIM_Base_Start(&htim6);
+
+  // turn off all output
+  OUT1(RESET);
+  OUT2(RESET);
+  OUT3(RESET);
+  OUT4(RESET);
+  OUT5(RESET);
+  OUT6(RESET);
+  OUT7(RESET);
+  OUT8(RESET);
+  OUT9(RESET);
+
+  LED1(RESET);
+
+//  tm_start();
+//  tm_send(TM1650_CMD_MODE);
+//  tm_send(0x71);
+//  tm_stop();
+//
+//  tm_start();
+//  tm_send(TM1650_CMD_ADDRESS);
+//  tm_send(0x03);
+//  tm_stop();
+
+//  clearDisplay();
+//  setupDisplay(1, 7);
+//  tm_send_command(0x71);
+//  tm_send_data(0, 2);
+//  tm_send_data(1, 3);
+//  tm_send_data(2, 4);
+//  tm_send_data(3, 5);
+
+  TxHeader.IDE = CAN_ID_STD;
+  TxHeader.StdId = 0x446;
+  TxHeader.RTR = CAN_RTR_DATA;
+  TxHeader.DLC = 2;
+
+  TxData[0] = 50;
+  TxData[1] = 0xaa;
+
+  canFilterConfig.FilterActivation = CAN_FILTER_ENABLE;
+  canFilterConfig.FilterBank = 10;
+  canFilterConfig.FilterFIFOAssignment = CAN_FILTER_FIFO0;
+  canFilterConfig.FilterIdHigh = 0x103 << 5;
+  canFilterConfig.FilterIdLow = 0;
+  canFilterConfig.FilterMaskIdHigh = 0x103 << 5;
+  canFilterConfig.FilterMaskIdLow = 0;
+  canFilterConfig.FilterMode = CAN_FILTERMODE_IDMASK;
+  canFilterConfig.FilterScale = CAN_FILTERSCALE_32BIT;
+  canFilterConfig.SlaveStartFilterBank = 0;
+
+
+  HAL_CAN_ConfigFilter(&hcan1, &canFilterConfig);
+
+  HAL_CAN_Start(&hcan1);
+
+  if(HAL_CAN_ActivateNotification(&hcan1, CAN_IT_RX_FIFO0_MSG_PENDING) != HAL_OK) {
+	  Error_Handler();
+  }
+
+//  if(HAL_CAN_ActivateNotification(&hcan1, CAN_IT_RX_FIFO1_MSG_PENDING) != HAL_OK) {
+//	  Error_Handler();
+//  }
+
+//  uint32_t adc_buff[4] = {0};
+//  HAL_ADC_Start_DMA(&hadc1, &adc_buff, 4);
 
   /* USER CODE END 2 */
 
@@ -106,6 +313,23 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
+	  if(datacheck == 1) {
+		  LED1(SET);
+		  HAL_Delay(500);
+		  LED1(RESET);
+		  HAL_Delay(500);
+	  } else {
+		  inputs[0] = IN1();
+		  inputs[1] = IN2();
+		  HAL_Delay(100);
+	  }
+
+//	  HAL_StatusTypeDef res = HAL_CAN_AddTxMessage(&hcan1, &TxHeader, TxData, &TxMailbox);
+//
+//	  if(res != HAL_OK) {
+//		  Error_Handler();
+//	  }
+
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -162,7 +386,42 @@ void SystemClock_Config(void)
 }
 
 /* USER CODE BEGIN 4 */
+void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc) {
+  //
+}
 
+void HAL_CAN_RxFifo0FullCallback(CAN_HandleTypeDef *hcan) {
+	if(HAL_CAN_GetRxMessage(hcan, CAN_RX_FIFO0, &RxHeader, RxData) != HAL_OK)
+	{
+		Error_Handler();
+	}
+	if((RxHeader.StdId == 0x103)) {
+		datacheck = RxData[0];
+	}
+}
+
+void HAL_CAN_RxFifo1MsgPendingCallback(CAN_HandleTypeDef *hcan)
+{
+	if(HAL_CAN_GetRxMessage(hcan, CAN_RX_FIFO1, &RxHeader, RxData) != HAL_OK)
+	{
+		Error_Handler();
+	}
+	if((RxHeader.StdId == 0x103)) {
+		datacheck = RxData[0];
+	}
+}
+
+void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
+{
+  if (HAL_CAN_GetRxMessage(hcan, CAN_RX_FIFO0, &RxHeader, RxData) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  if ((RxHeader.StdId == 0x103))
+  {
+	  datacheck = RxData[0];
+  }
+}
 /* USER CODE END 4 */
 
 /**
