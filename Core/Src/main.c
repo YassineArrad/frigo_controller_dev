@@ -55,6 +55,10 @@
 #define IN1() HAL_GPIO_ReadPin(IN1_GPIO_Port, IN1_Pin)
 #define IN2() HAL_GPIO_ReadPin(IN2_GPIO_Port, IN2_Pin)
 
+#define BTN_R() HAL_GPIO_ReadPin(BTN1_GPIO_Port, BTN1_Pin)
+#define BTN_L() HAL_GPIO_ReadPin(BTN2_GPIO_Port, BTN2_Pin)
+#define BTN_K() HAL_GPIO_ReadPin(BTN3_GPIO_Port, BTN3_Pin)
+
 #define NTC_BETA                3950
 #define NTC_ROOM_TEMP           10000
 #define NTC_DIVIDER_RESISTANCE  10000.0f
@@ -103,7 +107,7 @@ uint8_t RxData[8];
 CAN_FilterTypeDef canFilterConfig;
 
 uint8_t datacheck = 0;
-uint8_t inputs[2] = {0};
+uint8_t inputs[5] = {0};
 uint32_t ADC_VAL[4] = {0};
 uint8_t isADCDone = 0;
 uint8_t count = 0;
@@ -337,16 +341,9 @@ int main(void)
 	  } else {
 		  inputs[0] = IN1();
 		  inputs[1] = IN2();
-
-//		  adc_measure = 0;
-//		  for(uint8_t i = 0; i < 10; i++) {
-//			  HAL_ADC_Start(&hadc1);
-//			  HAL_ADC_PollForConversion(&hadc1, HAL_MAX_DELAY);
-//			  adc_measure += HAL_ADC_GetValue(&hadc1);
-//			  HAL_ADC_Stop(&hadc1);
-//			  HAL_Delay(5);
-//		  }
-//		  Ntc_R = calc_temperature(adc_measure);
+		  inputs[2] = BTN_L();
+		  inputs[3] = BTN_R();
+		  inputs[4] = BTN_K();
 
 		  HAL_Delay(500);
 	  }
