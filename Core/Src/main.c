@@ -31,6 +31,7 @@
 /* USER CODE BEGIN Includes */
 #include "math.h"
 #include "ntc_table.h"
+#include "wq25xx.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -111,6 +112,8 @@ uint8_t inputs[5] = {0};
 uint32_t ADC_VAL[4] = {0};
 uint8_t isADCDone = 0;
 uint8_t count = 0;
+
+SPIF_HandleTypeDef hwq25xx;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -325,7 +328,9 @@ int main(void)
   uint8_t adc_count = 0;
   uint32_t adc_measure[4] = {0};
   uint16_t adc_res[4] = {0};
-//  float Ntc_T = 0;
+
+
+  SPIF_Init(&hwq25xx, &hspi2, FLASH_CS_GPIO_Port, FLASH_CS_Pin);
 
   /* USER CODE END 2 */
 
