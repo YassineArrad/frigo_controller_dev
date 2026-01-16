@@ -29,7 +29,8 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include "math.h"
+#include "ntc_table.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -53,6 +54,17 @@
 
 #define IN1() HAL_GPIO_ReadPin(IN1_GPIO_Port, IN1_Pin)
 #define IN2() HAL_GPIO_ReadPin(IN2_GPIO_Port, IN2_Pin)
+
+#define NTC_BETA                3950
+#define NTC_ROOM_TEMP           10000
+#define NTC_DIVIDER_RESISTANCE  10000.0f
+#define MAX_ADC_VALUE           4095
+#define SAMPLE_NUMBER           5
+
+/* constants of Steinhart-Hart equation */
+#define A 0.0008736528f
+#define B 0.0002538930f
+#define C 0.0000001816f
 
 #define CLK_UP HAL_GPIO_WritePin(TM_CLK_GPIO_Port, TM_CLK_Pin, SET)
 #define CLK_DN HAL_GPIO_WritePin(TM_CLK_GPIO_Port, TM_CLK_Pin, RESET)
@@ -92,6 +104,9 @@ CAN_FilterTypeDef canFilterConfig;
 
 uint8_t datacheck = 0;
 uint8_t inputs[2] = {0};
+uint32_t ADC_VAL[4] = {0};
+uint8_t isADCDone = 0;
+uint8_t count = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -300,12 +315,13 @@ int main(void)
 	  Error_Handler();
   }
 
-//  if(HAL_CAN_ActivateNotification(&hcan1, CAN_IT_RX_FIFO1_MSG_PENDING) != HAL_OK) {
-//	  Error_Handler();
-//  }
 
-//  uint32_t adc_buff[4] = {0};
-//  HAL_ADC_Start_DMA(&hadc1, &adc_buff, 4);
+  HAL_ADC_Start_DMA(&hadc1, ADC_VAL, 4);
+
+  uint8_t adc_count = 0;
+  uint32_t adc_measure[4] = {0};
+  uint16_t adc_res[4] = {0};
+//  float Ntc_T = 0;
 
   /* USER CODE END 2 */
 
@@ -321,7 +337,38 @@ int main(void)
 	  } else {
 		  inputs[0] = IN1();
 		  inputs[1] = IN2();
-		  HAL_Delay(100);
+
+//		  adc_measure = 0;
+//		  for(uint8_t i = 0; i < 10; i++) {
+//			  HAL_ADC_Start(&hadc1);
+//			  HAL_ADC_PollForConversion(&hadc1, HAL_MAX_DELAY);
+//			  adc_measure += HAL_ADC_GetValue(&hadc1);
+//			  HAL_ADC_Stop(&hadc1);
+//			  HAL_Delay(5);
+//		  }
+//		  Ntc_R = calc_temperature(adc_measure);
+
+		  HAL_Delay(500);
+	  }
+
+	  if(isADCDone == 1) {
+		  if(adc_count < 10) {
+			  adc_count++;
+			  for(uint8_t i = 0; i < 4; i++) {
+				  adc_measure[i] += ADC_VAL[i];
+			  }
+		  } else {
+			  for(uint8_t i = 0; i < 4; i++) {
+				  adc_res[i] = calc_temperature(adc_measure[i]);
+			  }
+			  for(uint8_t i = 0; i < 4; i++) {
+				  adc_measure[i] = 0;
+			  }
+
+			  adc_count = 0;
+		  }
+		  isADCDone = 0;
+		  HAL_ADC_Start_DMA(&hadc1, ADC_VAL, 4);
 	  }
 
 //	  HAL_StatusTypeDef res = HAL_CAN_AddTxMessage(&hcan1, &TxHeader, TxData, &TxMailbox);
@@ -387,28 +434,7 @@ void SystemClock_Config(void)
 
 /* USER CODE BEGIN 4 */
 void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc) {
-  //
-}
-
-void HAL_CAN_RxFifo0FullCallback(CAN_HandleTypeDef *hcan) {
-	if(HAL_CAN_GetRxMessage(hcan, CAN_RX_FIFO0, &RxHeader, RxData) != HAL_OK)
-	{
-		Error_Handler();
-	}
-	if((RxHeader.StdId == 0x103)) {
-		datacheck = RxData[0];
-	}
-}
-
-void HAL_CAN_RxFifo1MsgPendingCallback(CAN_HandleTypeDef *hcan)
-{
-	if(HAL_CAN_GetRxMessage(hcan, CAN_RX_FIFO1, &RxHeader, RxData) != HAL_OK)
-	{
-		Error_Handler();
-	}
-	if((RxHeader.StdId == 0x103)) {
-		datacheck = RxData[0];
-	}
+  isADCDone = 1;
 }
 
 void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
