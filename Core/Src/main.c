@@ -32,6 +32,8 @@
 #include "math.h"
 #include "ntc_table.h"
 #include "wq25xx.h"
+#include "at24cxxx_interface.h"
+#include "at24cxxx.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -88,6 +90,7 @@
 #define TM1650_CMD_MODE  0x48
 #define TM1650_CMD_DATA_READ  0x4F		// 0x4F is compatible with FD650 FD650B, TM1650 datasheet mentions both 0x49 and 0x4F, see pull request #19
 #define TM1650_CMD_ADDRESS  0x68
+
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -114,6 +117,8 @@ uint8_t isADCDone = 0;
 uint8_t count = 0;
 
 SPIF_HandleTypeDef hwq25xx;
+
+static at24cxx_handle_t gs_handle;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -124,6 +129,62 @@ void SystemClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+
+uint8_t eeprom_init(at24cxx_t type, at24cxx_address_t address) {
+	uint8_t res;
+
+	DRIVER_AT24CXX_LINK_INIT(&gs_handle, at24cxx_handle_t);
+	DRIVER_AT24CXX_LINK_IIC_INIT(&gs_handle, at24cxx_interface_iic_init);
+	DRIVER_AT24CXX_LINK_IIC_DEINIT(&gs_handle, at24cxx_interface_iic_deinit);
+	DRIVER_AT24CXX_LINK_IIC_READ(&gs_handle, at24cxx_interface_iic_read);
+	DRIVER_AT24CXX_LINK_IIC_WRITE(&gs_handle, at24cxx_interface_iic_write);
+	DRIVER_AT24CXX_LINK_IIC_READ_ADDRESS16(&gs_handle, at24cxx_interface_iic_read_address16);
+	DRIVER_AT24CXX_LINK_IIC_WRITE_ADDRESS16(&gs_handle, at24cxx_interface_iic_write_address16);
+	DRIVER_AT24CXX_LINK_DELAY_MS(&gs_handle, at24cxx_interface_delay_ms);
+	DRIVER_AT24CXX_LINK_DEBUG_PRINT(&gs_handle, at24cxx_interface_debug_print);
+
+	/* set chip type */
+	res = at24cxx_set_type(&gs_handle, type);
+	if (res != 0)
+	{
+		at24cxx_interface_debug_print("at24cxx: set type failed.\n");
+
+		return 1;
+	}
+
+	/* set addr pin */
+	res = at24cxx_set_addr_pin(&gs_handle, address);
+	if (res != 0)
+	{
+		at24cxx_interface_debug_print("at24cxx: set address pin failed.\n");
+
+		return 1;
+	}
+
+	/* at24cxx init */
+	res = at24cxx_init(&gs_handle);
+	if (res != 0)
+	{
+		at24cxx_interface_debug_print("at24cxx: init failed.\n");
+
+		return 1;
+	}
+
+	return 0;
+}
+
+uint8_t eeprom_read(uint32_t address, uint8_t *buf, uint16_t len) {
+	return at24cxx_read(&gs_handle, address, buf, len);
+}
+
+uint8_t eeprom_write(uint32_t address, uint8_t *buf, uint16_t len) {
+	return at24cxx_write(&gs_handle, address, buf, len);
+}
+
+uint8_t eeprom_deinit() {
+	return at24cxx_deinit(&gs_handle);
+}
+
 void setDio(uint8_t io) {
   GPIO_InitTypeDef GPIO_InitStruct = {0};
 
@@ -294,43 +355,86 @@ int main(void)
 //  tm_send_data(2, 4);
 //  tm_send_data(3, 5);
 
-  TxHeader.IDE = CAN_ID_STD;
-  TxHeader.StdId = 0x446;
-  TxHeader.RTR = CAN_RTR_DATA;
-  TxHeader.DLC = 2;
+//  TxHeader.IDE = CAN_ID_STD;
+//  TxHeader.StdId = 0x446;
+//  TxHeader.RTR = CAN_RTR_DATA;
+//  TxHeader.DLC = 2;
+//
+//  TxData[0] = 50;
+//  TxData[1] = 0xaa;
+//
+//  canFilterConfig.FilterActivation = CAN_FILTER_ENABLE;
+//  canFilterConfig.FilterBank = 10;
+//  canFilterConfig.FilterFIFOAssignment = CAN_FILTER_FIFO0;
+//  canFilterConfig.FilterIdHigh = 0x103 << 5;
+//  canFilterConfig.FilterIdLow = 0;
+//  canFilterConfig.FilterMaskIdHigh = 0x103 << 5;
+//  canFilterConfig.FilterMaskIdLow = 0;
+//  canFilterConfig.FilterMode = CAN_FILTERMODE_IDMASK;
+//  canFilterConfig.FilterScale = CAN_FILTERSCALE_32BIT;
+//  canFilterConfig.SlaveStartFilterBank = 0;
+//
+  uint8_t res = 0;
+//
+//
+//  res = HAL_CAN_ConfigFilter(&hcan1, &canFilterConfig);
+//  if (res != 0) {
+//	  Error_Handler();
+//  }
+//
+//  res = HAL_CAN_Start(&hcan1);
+//  if (res != 0) {
+//	  Error_Handler();
+//  }
+//
+//  res = HAL_CAN_ActivateNotification(&hcan1, CAN_IT_RX_FIFO0_MSG_PENDING);
+//  if (res != 0) {
+//	  Error_Handler();
+//  }
+//
+//
+//  res = HAL_ADC_Start_DMA(&hadc1, ADC_VAL, 4);
+//  if (res != 0) {
+//	  Error_Handler();
+//  }
+//
+//  uint8_t adc_count = 0;
+//  uint32_t adc_measure[4] = {0};
+//  uint16_t adc_res[4] = {0};
 
-  TxData[0] = 50;
-  TxData[1] = 0xaa;
 
-  canFilterConfig.FilterActivation = CAN_FILTER_ENABLE;
-  canFilterConfig.FilterBank = 10;
-  canFilterConfig.FilterFIFOAssignment = CAN_FILTER_FIFO0;
-  canFilterConfig.FilterIdHigh = 0x103 << 5;
-  canFilterConfig.FilterIdLow = 0;
-  canFilterConfig.FilterMaskIdHigh = 0x103 << 5;
-  canFilterConfig.FilterMaskIdLow = 0;
-  canFilterConfig.FilterMode = CAN_FILTERMODE_IDMASK;
-  canFilterConfig.FilterScale = CAN_FILTERSCALE_32BIT;
-  canFilterConfig.SlaveStartFilterBank = 0;
+  res = SPIF_Init(&hwq25xx, &hspi2, FLASH_CS_GPIO_Port, FLASH_CS_Pin);
+  if (res != 0) {
+	  Error_Handler();
+  }
 
+  res = eeprom_init(AT24C08, AT24CXX_ADDRESS_A011);
+  if (res != 0) {
+	  Error_Handler();
+  }
 
-  HAL_CAN_ConfigFilter(&hcan1, &canFilterConfig);
+  uint8_t writeBuf[2] = {0xAA, 0xBB};
+  uint8_t readBuf[8] = {0};
 
-  HAL_CAN_Start(&hcan1);
+//  res = eeprom_write(0, writeBuf, 2);
+//  if(res != 0) {
+//	  Error_Handler();
+//  }
 
-  if(HAL_CAN_ActivateNotification(&hcan1, CAN_IT_RX_FIFO0_MSG_PENDING) != HAL_OK) {
+  res = eeprom_read(0, readBuf, 8);
+  if(res != 0) {
 	  Error_Handler();
   }
 
 
-  HAL_ADC_Start_DMA(&hadc1, ADC_VAL, 4);
+  // working test
+  // start condition -> device address (\w R/W bit set to 0) -> word address byte -> data values
+  // device address A0
+  // word address 00
+  // data values AA BB
 
-  uint8_t adc_count = 0;
-  uint32_t adc_measure[4] = {0};
-  uint16_t adc_res[4] = {0};
-
-
-  SPIF_Init(&hwq25xx, &hspi2, FLASH_CS_GPIO_Port, FLASH_CS_Pin);
+//  HAL_I2C_Mem_Write(&hi2c1, 0xA0, 0x02, I2C_MEMADD_SIZE_8BIT, writeBuf, 2, 100);
+//  HAL_I2C_Mem_Read(&hi2c1, 0xA0, 0x02, I2C_MEMADD_SIZE_8BIT, readBuf, 2, 100);
 
   /* USER CODE END 2 */
 
@@ -353,25 +457,25 @@ int main(void)
 		  HAL_Delay(500);
 	  }
 
-	  if(isADCDone == 1) {
-		  if(adc_count < 10) {
-			  adc_count++;
-			  for(uint8_t i = 0; i < 4; i++) {
-				  adc_measure[i] += ADC_VAL[i];
-			  }
-		  } else {
-			  for(uint8_t i = 0; i < 4; i++) {
-				  adc_res[i] = calc_temperature(adc_measure[i]);
-			  }
-			  for(uint8_t i = 0; i < 4; i++) {
-				  adc_measure[i] = 0;
-			  }
-
-			  adc_count = 0;
-		  }
-		  isADCDone = 0;
-		  HAL_ADC_Start_DMA(&hadc1, ADC_VAL, 4);
-	  }
+//	  if(isADCDone == 1) {
+//		  if(adc_count < 10) {
+//			  adc_count++;
+//			  for(uint8_t i = 0; i < 4; i++) {
+//				  adc_measure[i] += ADC_VAL[i];
+//			  }
+//		  } else {
+//			  for(uint8_t i = 0; i < 4; i++) {
+//				  adc_res[i] = calc_temperature(adc_measure[i]);
+//			  }
+//			  for(uint8_t i = 0; i < 4; i++) {
+//				  adc_measure[i] = 0;
+//			  }
+//
+//			  adc_count = 0;
+//		  }
+//		  isADCDone = 0;
+//		  HAL_ADC_Start_DMA(&hadc1, ADC_VAL, 4);
+//	  }
 
 //	  HAL_StatusTypeDef res = HAL_CAN_AddTxMessage(&hcan1, &TxHeader, TxData, &TxMailbox);
 //

@@ -101,25 +101,25 @@
 **************    Private Functions
 ************************************************************************************************************/
 
-void     SPIF_Delay(uint32_t Delay);
-void     SPIF_Lock(SPIF_HandleTypeDef *Handle);
-void     SPIF_UnLock(SPIF_HandleTypeDef *Handle);
-void     SPIF_CsPin(SPIF_HandleTypeDef *Handle, bool Select);
-bool     SPIF_TransmitReceive(SPIF_HandleTypeDef *Handle, uint8_t *Tx, uint8_t *Rx, size_t Size, uint32_t Timeout);
-bool     SPIF_Transmit(SPIF_HandleTypeDef *Handle, uint8_t *Tx, size_t Size, uint32_t Timeout);
-bool     SPIF_Receive(SPIF_HandleTypeDef *Handle, uint8_t *Rx, size_t Size, uint32_t Timeout);
-bool     SPIF_WriteEnable(SPIF_HandleTypeDef *Handle);
-bool     SPIF_WriteDisable(SPIF_HandleTypeDef *Handle);
-uint8_t  SPIF_ReadReg1(SPIF_HandleTypeDef *Handle);
-uint8_t  SPIF_ReadReg2(SPIF_HandleTypeDef *Handle);
-uint8_t  SPIF_ReadReg3(SPIF_HandleTypeDef *Handle);
-bool     SPIF_WriteReg1(SPIF_HandleTypeDef *Handle, uint8_t Data);
-bool     SPIF_WriteReg2(SPIF_HandleTypeDef *Handle, uint8_t Data);
-bool     SPIF_WriteReg3(SPIF_HandleTypeDef *Handle, uint8_t Data);
-bool     SPIF_WaitForWriting(SPIF_HandleTypeDef *Handle, uint32_t Timeout);
-bool     SPIF_FindChip(SPIF_HandleTypeDef *Handle);
-bool     SPIF_WriteFn(SPIF_HandleTypeDef *Handle, uint32_t PageNumber, uint8_t *Data, uint32_t Size, uint32_t Offset);
-bool     SPIF_ReadFn(SPIF_HandleTypeDef *Handle, uint32_t Address, uint8_t *Data, uint32_t Size);
+void     	SPIF_Delay(uint32_t Delay);
+void     	SPIF_Lock(SPIF_HandleTypeDef *Handle);
+void     	SPIF_UnLock(SPIF_HandleTypeDef *Handle);
+void     	SPIF_CsPin(SPIF_HandleTypeDef *Handle, uint8_t Select);
+uint8_t     SPIF_TransmitReceive(SPIF_HandleTypeDef *Handle, uint8_t *Tx, uint8_t *Rx, size_t Size, uint32_t Timeout);
+uint8_t     SPIF_Transmit(SPIF_HandleTypeDef *Handle, uint8_t *Tx, size_t Size, uint32_t Timeout);
+uint8_t     SPIF_Receive(SPIF_HandleTypeDef *Handle, uint8_t *Rx, size_t Size, uint32_t Timeout);
+uint8_t     SPIF_WriteEnable(SPIF_HandleTypeDef *Handle);
+uint8_t     SPIF_WriteDisable(SPIF_HandleTypeDef *Handle);
+uint8_t  	SPIF_ReadReg1(SPIF_HandleTypeDef *Handle);
+uint8_t  	SPIF_ReadReg2(SPIF_HandleTypeDef *Handle);
+uint8_t  	SPIF_ReadReg3(SPIF_HandleTypeDef *Handle);
+uint8_t     SPIF_WriteReg1(SPIF_HandleTypeDef *Handle, uint8_t Data);
+uint8_t     SPIF_WriteReg2(SPIF_HandleTypeDef *Handle, uint8_t Data);
+uint8_t     SPIF_WriteReg3(SPIF_HandleTypeDef *Handle, uint8_t Data);
+uint8_t     SPIF_WaitForWriting(SPIF_HandleTypeDef *Handle, uint32_t Timeout);
+uint8_t     SPIF_FindChip(SPIF_HandleTypeDef *Handle);
+uint8_t     SPIF_WriteFn(SPIF_HandleTypeDef *Handle, uint32_t PageNumber, uint8_t *Data, uint32_t Size, uint32_t Offset);
+uint8_t     SPIF_ReadFn(SPIF_HandleTypeDef *Handle, uint32_t Address, uint8_t *Data, uint32_t Size);
 
 /***********************************************************************************************************/
 
@@ -160,7 +160,7 @@ void SPIF_UnLock(SPIF_HandleTypeDef *Handle)
 
 /***********************************************************************************************************/
 
-void SPIF_CsPin(SPIF_HandleTypeDef *Handle, bool Select)
+void SPIF_CsPin(SPIF_HandleTypeDef *Handle, uint8_t Select)
 {
   HAL_GPIO_WritePin(Handle->Gpio, Handle->Pin, (GPIO_PinState)Select);
   for (int i = 0; i < 10; i++);
@@ -168,13 +168,13 @@ void SPIF_CsPin(SPIF_HandleTypeDef *Handle, bool Select)
 
 /***********************************************************************************************************/
 
-bool SPIF_TransmitReceive(SPIF_HandleTypeDef *Handle, uint8_t *Tx, uint8_t *Rx, size_t Size, uint32_t Timeout)
+uint8_t SPIF_TransmitReceive(SPIF_HandleTypeDef *Handle, uint8_t *Tx, uint8_t *Rx, size_t Size, uint32_t Timeout)
 {
-  bool retVal = false;
+  uint8_t retVal = 0;
 #if (SPIF_PLATFORM == SPIF_PLATFORM_HAL)
   if (HAL_SPI_TransmitReceive(Handle->HSpi, Tx, Rx, Size, Timeout) == HAL_OK)
   {
-    retVal = true;
+    retVal = 0;
   }
   else
   {
@@ -199,7 +199,7 @@ bool SPIF_TransmitReceive(SPIF_HandleTypeDef *Handle, uint8_t *Tx, uint8_t *Rx, 
       }
       if (HAL_SPI_GetState(Handle->HSpi) == HAL_SPI_STATE_READY)
       {
-        retVal = true;
+        retVal = 0;
         break;
       }
     }
@@ -210,13 +210,13 @@ bool SPIF_TransmitReceive(SPIF_HandleTypeDef *Handle, uint8_t *Tx, uint8_t *Rx, 
 
 /***********************************************************************************************************/
 
-bool SPIF_Transmit(SPIF_HandleTypeDef *Handle, uint8_t *Tx, size_t Size, uint32_t Timeout)
+uint8_t SPIF_Transmit(SPIF_HandleTypeDef *Handle, uint8_t *Tx, size_t Size, uint32_t Timeout)
 {
-  bool retVal = false;
+  uint8_t retVal = 0;
 #if (SPIF_PLATFORM == SPIF_PLATFORM_HAL)
   if (HAL_SPI_Transmit(Handle->HSpi, Tx, Size, Timeout) == HAL_OK)
   {
-    retVal = true;
+    retVal = 0;
   }
   else
   {
@@ -241,7 +241,7 @@ bool SPIF_Transmit(SPIF_HandleTypeDef *Handle, uint8_t *Tx, size_t Size, uint32_
       }
       if (HAL_SPI_GetState(Handle->HSpi) == HAL_SPI_STATE_READY)
       {
-        retVal = true;
+        retVal = 0;
         break;
       }
     }
@@ -252,13 +252,13 @@ bool SPIF_Transmit(SPIF_HandleTypeDef *Handle, uint8_t *Tx, size_t Size, uint32_
 
 /***********************************************************************************************************/
 
-bool SPIF_Receive(SPIF_HandleTypeDef *Handle, uint8_t *Rx, size_t Size, uint32_t Timeout)
+uint8_t SPIF_Receive(SPIF_HandleTypeDef *Handle, uint8_t *Rx, size_t Size, uint32_t Timeout)
 {
-  bool retVal = false;
+  uint8_t retVal = 0;
 #if (SPIF_PLATFORM == SPIF_PLATFORM_HAL)
   if (HAL_SPI_Receive(Handle->HSpi, Rx, Size, Timeout) == HAL_OK)
   {
-    retVal = true;
+    retVal = 0;
   }
   else
   {
@@ -283,7 +283,7 @@ bool SPIF_Receive(SPIF_HandleTypeDef *Handle, uint8_t *Rx, size_t Size, uint32_t
       }
       if (HAL_SPI_GetState(Handle->HSpi) == HAL_SPI_STATE_READY)
       {
-        retVal = true;
+        retVal = 0;
         break;
       }
     }
@@ -294,14 +294,14 @@ bool SPIF_Receive(SPIF_HandleTypeDef *Handle, uint8_t *Rx, size_t Size, uint32_t
 
 /***********************************************************************************************************/
 
-bool SPIF_WriteEnable(SPIF_HandleTypeDef *Handle)
+uint8_t SPIF_WriteEnable(SPIF_HandleTypeDef *Handle)
 {
-  bool retVal = true;
+  uint8_t retVal = 0;
   uint8_t tx[1] = {SPIF_CMD_WRITEENABLE};
   SPIF_CsPin(Handle, 0);
-  if (SPIF_Transmit(Handle, tx, 1, 100) == false)
+  if (SPIF_Transmit(Handle, tx, 1, 100) != 0)
   {
-    retVal = false;
+    retVal = 1;
     dprintf("SPIF_WriteEnable() Error\r\n");
   }
   SPIF_CsPin(Handle, 1);
@@ -310,14 +310,14 @@ bool SPIF_WriteEnable(SPIF_HandleTypeDef *Handle)
 
 /***********************************************************************************************************/
 
-bool SPIF_WriteDisable(SPIF_HandleTypeDef *Handle)
+uint8_t SPIF_WriteDisable(SPIF_HandleTypeDef *Handle)
 {
-  bool retVal = true;
+  uint8_t retVal = 0;
   uint8_t tx[1] = {SPIF_CMD_WRITEDISABLE};
   SPIF_CsPin(Handle, 0);
-  if (SPIF_Transmit(Handle, tx, 1, 100) == false)
+  if (SPIF_Transmit(Handle, tx, 1, 100) != 0)
   {
-    retVal = false;
+    retVal = 1;
     dprintf("SPIF_WriteDisable() Error\r\n");
   }
   SPIF_CsPin(Handle, 1);
@@ -332,7 +332,7 @@ uint8_t SPIF_ReadReg1(SPIF_HandleTypeDef *Handle)
   uint8_t tx[2] = {SPIF_CMD_READSTATUS1, SPIF_DUMMY_BYTE};
   uint8_t rx[2];
   SPIF_CsPin(Handle, 0);
-  if (SPIF_TransmitReceive(Handle, tx, rx, 2, 100) == true)
+  if (SPIF_TransmitReceive(Handle, tx, rx, 2, 100) == 0)
   {
     retVal = rx[1];
   }
@@ -348,7 +348,7 @@ uint8_t SPIF_ReadReg2(SPIF_HandleTypeDef *Handle)
   uint8_t tx[2] = {SPIF_CMD_READSTATUS2, SPIF_DUMMY_BYTE};
   uint8_t rx[2];
   SPIF_CsPin(Handle, 0);
-  if (SPIF_TransmitReceive(Handle, tx, rx, 2, 100) == true)
+  if (SPIF_TransmitReceive(Handle, tx, rx, 2, 100) == 0)
   {
     retVal = rx[1];
   }
@@ -364,7 +364,7 @@ uint8_t SPIF_ReadReg3(SPIF_HandleTypeDef *Handle)
   uint8_t tx[2] = {SPIF_CMD_READSTATUS3, SPIF_DUMMY_BYTE};
   uint8_t rx[2];
   SPIF_CsPin(Handle, 0);
-  if (SPIF_TransmitReceive(Handle, tx, rx, 2, 100) == true)
+  if (SPIF_TransmitReceive(Handle, tx, rx, 2, 100) == 0)
   {
     retVal = rx[1];
   }
@@ -374,25 +374,25 @@ uint8_t SPIF_ReadReg3(SPIF_HandleTypeDef *Handle)
 
 /***********************************************************************************************************/
 
-bool SPIF_WriteReg1(SPIF_HandleTypeDef *Handle, uint8_t Data)
+uint8_t SPIF_WriteReg1(SPIF_HandleTypeDef *Handle, uint8_t Data)
 {
-  bool retVal = true;
+  uint8_t retVal = 0;
   uint8_t tx[2] = {SPIF_CMD_WRITESTATUS1, Data};
   uint8_t cmd = SPIF_CMD_WRITESTATUSEN;
   do
   {
     SPIF_CsPin(Handle, 0);
-    if (SPIF_Transmit(Handle, &cmd, 1, 100) == false)
+    if (SPIF_Transmit(Handle, &cmd, 1, 100) != 0)
     {
-      retVal = false;
+      retVal = 1;
       SPIF_CsPin(Handle, 1);
       break;
     }
     SPIF_CsPin(Handle, 1);
     SPIF_CsPin(Handle, 0);
-    if (SPIF_Transmit(Handle, tx, 2, 100) == false)
+    if (SPIF_Transmit(Handle, tx, 2, 100) != 0)
     {
-      retVal = false;
+      retVal = 1;
       SPIF_CsPin(Handle, 1);
       break;
     }
@@ -404,25 +404,25 @@ bool SPIF_WriteReg1(SPIF_HandleTypeDef *Handle, uint8_t Data)
 
 /***********************************************************************************************************/
 
-bool SPIF_WriteReg2(SPIF_HandleTypeDef *Handle, uint8_t Data)
+uint8_t SPIF_WriteReg2(SPIF_HandleTypeDef *Handle, uint8_t Data)
 {
-  bool retVal = true;
+  uint8_t retVal = 0;
   uint8_t tx[2] = {SPIF_CMD_WRITESTATUS2, Data};
   uint8_t cmd = SPIF_CMD_WRITESTATUSEN;
   do
   {
     SPIF_CsPin(Handle, 0);
-    if (SPIF_Transmit(Handle, &cmd, 1, 100) == false)
+    if (SPIF_Transmit(Handle, &cmd, 1, 100) != 0)
     {
-      retVal = false;
+      retVal = 1;
       SPIF_CsPin(Handle, 1);
       break;
     }
     SPIF_CsPin(Handle, 1);
     SPIF_CsPin(Handle, 0);
-    if (SPIF_Transmit(Handle, tx, 2, 100) == false)
+    if (SPIF_Transmit(Handle, tx, 2, 100) != 0)
     {
-      retVal = false;
+      retVal = 1;
       SPIF_CsPin(Handle, 1);
       break;
     }
@@ -434,25 +434,25 @@ bool SPIF_WriteReg2(SPIF_HandleTypeDef *Handle, uint8_t Data)
 
 /***********************************************************************************************************/
 
-bool SPIF_WriteReg3(SPIF_HandleTypeDef *Handle, uint8_t Data)
+uint8_t SPIF_WriteReg3(SPIF_HandleTypeDef *Handle, uint8_t Data)
 {
-  bool retVal = true;
+  uint8_t retVal = 0;
   uint8_t tx[2] = {SPIF_CMD_WRITESTATUS3, Data};
   uint8_t cmd = SPIF_CMD_WRITESTATUSEN;
   do
   {
     SPIF_CsPin(Handle, 0);
-    if (SPIF_Transmit(Handle, &cmd, 1, 100) == false)
+    if (SPIF_Transmit(Handle, &cmd, 1, 100) != 0)
     {
-      retVal = false;
+      retVal = 1;
       SPIF_CsPin(Handle, 1);
       break;
     }
     SPIF_CsPin(Handle, 1);
     SPIF_CsPin(Handle, 0);
-    if (SPIF_Transmit(Handle, tx, 2, 100) == false)
+    if (SPIF_Transmit(Handle, tx, 2, 100) != 0)
     {
-      retVal = false;
+      retVal = 1;
       SPIF_CsPin(Handle, 1);
       break;
     }
@@ -464,9 +464,9 @@ bool SPIF_WriteReg3(SPIF_HandleTypeDef *Handle, uint8_t Data)
 
 /***********************************************************************************************************/
 
-bool SPIF_WaitForWriting(SPIF_HandleTypeDef *Handle, uint32_t Timeout)
+uint8_t SPIF_WaitForWriting(SPIF_HandleTypeDef *Handle, uint32_t Timeout)
 {
-  bool retVal = false;
+  uint8_t retVal = 0;
   uint32_t startTime = HAL_GetTick();
   while (1)
   {
@@ -478,7 +478,7 @@ bool SPIF_WaitForWriting(SPIF_HandleTypeDef *Handle, uint32_t Timeout)
     }
     if ((SPIF_ReadReg1(Handle) & SPIF_STATUS1_BUSY) == 0)
     {
-      retVal = true;
+      retVal = 0;
       break;
     }
   }
@@ -487,16 +487,16 @@ bool SPIF_WaitForWriting(SPIF_HandleTypeDef *Handle, uint32_t Timeout)
 
 /***********************************************************************************************************/
 
-bool SPIF_FindChip(SPIF_HandleTypeDef *Handle)
+uint8_t SPIF_FindChip(SPIF_HandleTypeDef *Handle)
 {
   uint8_t tx[4] = {SPIF_CMD_JEDECID, 0xFF, 0xFF, 0xFF};
   uint8_t rx[4];
-  bool retVal = false;
+  uint8_t retVal = 0;
   do
   {
     dprintf("SPIF_FindChip()\r\n");
     SPIF_CsPin(Handle, 0);
-    if (SPIF_TransmitReceive(Handle, tx, rx, 4, 100) == false)
+    if (SPIF_TransmitReceive(Handle, tx, rx, 4, 100) != 0)
     {
       SPIF_CsPin(Handle, 1);
       break;
@@ -621,7 +621,7 @@ bool SPIF_FindChip(SPIF_HandleTypeDef *Handle)
     dprintf("SPIF STATUS1: 0x%02X\r\n", SPIF_ReadReg1(Handle));
     dprintf("SPIF STATUS2: 0x%02X\r\n", SPIF_ReadReg2(Handle));
     dprintf("SPIF STATUS3: 0x%02X\r\n", SPIF_ReadReg3(Handle));
-    retVal = true;
+    retVal = 0;
 
   } while (0);
 
@@ -630,9 +630,9 @@ bool SPIF_FindChip(SPIF_HandleTypeDef *Handle)
 
 /***********************************************************************************************************/
 
-bool SPIF_WriteFn(SPIF_HandleTypeDef *Handle, uint32_t PageNumber, uint8_t *Data, uint32_t Size, uint32_t Offset)
+uint8_t SPIF_WriteFn(SPIF_HandleTypeDef *Handle, uint32_t PageNumber, uint8_t *Data, uint32_t Size, uint32_t Offset)
 {
-  bool retVal = false;
+  uint8_t retVal = 0;
   uint32_t address = 0, maximum = SPIF_PAGE_SIZE - Offset;
   uint8_t tx[5];
   do
@@ -668,7 +668,7 @@ bool SPIF_WriteFn(SPIF_HandleTypeDef *Handle, uint32_t PageNumber, uint8_t *Data
       }
       dprintf("\r\n}\r\n");
 #endif
-    if (SPIF_WriteEnable(Handle) == false)
+    if (SPIF_WriteEnable(Handle) != 0)
     {
       break;
     }
@@ -680,7 +680,7 @@ bool SPIF_WriteFn(SPIF_HandleTypeDef *Handle, uint32_t PageNumber, uint8_t *Data
       tx[2] = (address & 0x00FF0000) >> 16;
       tx[3] = (address & 0x0000FF00) >> 8;
       tx[4] = (address & 0x000000FF);
-      if (SPIF_Transmit(Handle, tx, 5, 100) == false)
+      if (SPIF_Transmit(Handle, tx, 5, 100) != 0)
       {
         SPIF_CsPin(Handle, 1);
         break;
@@ -692,13 +692,13 @@ bool SPIF_WriteFn(SPIF_HandleTypeDef *Handle, uint32_t PageNumber, uint8_t *Data
       tx[1] = (address & 0x00FF0000) >> 16;
       tx[2] = (address & 0x0000FF00) >> 8;
       tx[3] = (address & 0x000000FF);
-      if (SPIF_Transmit(Handle, tx, 4, 100) == false)
+      if (SPIF_Transmit(Handle, tx, 4, 100) != 0)
       {
         SPIF_CsPin(Handle, 1);
         break;
       }
     }
-    if (SPIF_Transmit(Handle, Data, Size, 1000) == false)
+    if (SPIF_Transmit(Handle, Data, Size, 1000) != 0)
     {
       SPIF_CsPin(Handle, 1);
       break;
@@ -707,7 +707,7 @@ bool SPIF_WriteFn(SPIF_HandleTypeDef *Handle, uint32_t PageNumber, uint8_t *Data
     if (SPIF_WaitForWriting(Handle, 100))
     {
       dprintf("SPIF_WritePage() %d BYTES WITERN DONE AFTER %ld ms\r\n", (uint16_t)Size, HAL_GetTick() - dbgTime);
-      retVal = true;
+      retVal = 0;
     }
 
   } while (0);
@@ -718,9 +718,9 @@ bool SPIF_WriteFn(SPIF_HandleTypeDef *Handle, uint32_t PageNumber, uint8_t *Data
 
 /***********************************************************************************************************/
 
-bool SPIF_ReadFn(SPIF_HandleTypeDef *Handle, uint32_t Address, uint8_t *Data, uint32_t Size)
+uint8_t SPIF_ReadFn(SPIF_HandleTypeDef *Handle, uint32_t Address, uint8_t *Data, uint32_t Size)
 {
-  bool retVal = false;
+  uint8_t retVal = 0;
   uint8_t tx[5];
   do
   {
@@ -736,7 +736,7 @@ bool SPIF_ReadFn(SPIF_HandleTypeDef *Handle, uint32_t Address, uint8_t *Data, ui
       tx[2] = (Address & 0x00FF0000) >> 16;
       tx[3] = (Address & 0x0000FF00) >> 8;
       tx[4] = (Address & 0x000000FF);
-      if (SPIF_Transmit(Handle, tx, 5, 100) == false)
+      if (SPIF_Transmit(Handle, tx, 5, 100) != 0)
       {
         SPIF_CsPin(Handle, 1);
         break;
@@ -748,13 +748,13 @@ bool SPIF_ReadFn(SPIF_HandleTypeDef *Handle, uint32_t Address, uint8_t *Data, ui
       tx[1] = (Address & 0x00FF0000) >> 16;
       tx[2] = (Address & 0x0000FF00) >> 8;
       tx[3] = (Address & 0x000000FF);
-      if (SPIF_Transmit(Handle, tx, 4, 100) == false)
+      if (SPIF_Transmit(Handle, tx, 4, 100) != 0)
       {
         SPIF_CsPin(Handle, 1);
         break;
       }
     }
-    if (SPIF_Receive(Handle, Data, Size, 2000) == false)
+    if (SPIF_Receive(Handle, Data, Size, 2000) != 0)
     {
       SPIF_CsPin(Handle, 1);
       break;
@@ -773,7 +773,7 @@ bool SPIF_ReadFn(SPIF_HandleTypeDef *Handle, uint32_t Address, uint8_t *Data, ui
     }
     dprintf("\r\n}\r\n");
 #endif
-    retVal = true;
+    retVal = 0;
 
   } while (0);
 
@@ -793,11 +793,11 @@ bool SPIF_ReadFn(SPIF_HandleTypeDef *Handle, uint32_t Address, uint8_t *Data, ui
   * @param  *Gpio: Pointer to a GPIO_TypeDef structure for CS
   * @param  Pin: Pin of CS
   *
-  * @retval bool: true or false
+  * @retval uint8_t: true or false
   */
-bool SPIF_Init(SPIF_HandleTypeDef *Handle, SPI_HandleTypeDef *HSpi, GPIO_TypeDef *Gpio, uint16_t Pin)
+uint8_t SPIF_Init(SPIF_HandleTypeDef *Handle, SPI_HandleTypeDef *HSpi, GPIO_TypeDef *Gpio, uint16_t Pin)
 {
-  bool retVal = false;
+  uint8_t retVal = 0;
   do
   {
     if ((Handle == NULL) || (HSpi == NULL) || (Gpio == NULL) || (Handle->Inited == 1))
@@ -815,7 +815,7 @@ bool SPIF_Init(SPIF_HandleTypeDef *Handle, SPI_HandleTypeDef *HSpi, GPIO_TypeDef
     {
       SPIF_Delay(1);
     }
-    if (SPIF_WriteDisable(Handle) == false)
+    if (SPIF_WriteDisable(Handle) != 0)
     {
       break;
     }
@@ -839,12 +839,12 @@ bool SPIF_Init(SPIF_HandleTypeDef *Handle, SPI_HandleTypeDef *HSpi, GPIO_TypeDef
   *
   * @param  *Handle: Pointer to SPIF_HandleTypeDef structure
   *
-  * @retval bool: true or false
+  * @retval uint8_t: true or false
   */
-bool SPIF_EraseChip(SPIF_HandleTypeDef *Handle)
+uint8_t SPIF_EraseChip(SPIF_HandleTypeDef *Handle)
 {
   SPIF_Lock(Handle);
-  bool retVal = false;
+  uint8_t retVal = 0;
   uint8_t tx[1] = {SPIF_CMD_CHIPERASE1};
   do
   {
@@ -852,12 +852,12 @@ bool SPIF_EraseChip(SPIF_HandleTypeDef *Handle)
     uint32_t dbgTime = HAL_GetTick();
 #endif
     dprintf("SPIF_EraseChip() START\r\n");
-    if (SPIF_WriteEnable(Handle) == false)
+    if (SPIF_WriteEnable(Handle) != 0)
     {
       break;
     }
     SPIF_CsPin(Handle, 0);
-    if (SPIF_Transmit(Handle, tx, 1, 100) == false)
+    if (SPIF_Transmit(Handle, tx, 1, 100) != 0)
     {
       SPIF_CsPin(Handle, 1);
       break;
@@ -866,7 +866,7 @@ bool SPIF_EraseChip(SPIF_HandleTypeDef *Handle)
     if (SPIF_WaitForWriting(Handle, Handle->BlockCnt * 1000))
     {
       dprintf("SPIF_EraseChip() DONE AFTER %ld ms\r\n", HAL_GetTick() - dbgTime);
-      retVal = true;
+      retVal = 0;
     }
 
   } while (0);
@@ -885,12 +885,12 @@ bool SPIF_EraseChip(SPIF_HandleTypeDef *Handle)
   * @param  *Handle: Pointer to SPIF_HandleTypeDef structure
   * @param  Sector: Selected Sector
   *
-  * @retval bool: true or false
+  * @retval uint8_t: true or false
   */
-bool SPIF_EraseSector(SPIF_HandleTypeDef *Handle, uint32_t Sector)
+uint8_t SPIF_EraseSector(SPIF_HandleTypeDef *Handle, uint32_t Sector)
 {
   SPIF_Lock(Handle);
-  bool retVal = false;
+  uint8_t retVal = 0;
   uint32_t address = Sector * SPIF_SECTOR_SIZE;
   uint8_t tx[5];
   do
@@ -904,7 +904,7 @@ bool SPIF_EraseSector(SPIF_HandleTypeDef *Handle, uint32_t Sector)
       dprintf("SPIF_EraseSector() ERROR Sector NUMBER\r\n");
       break;
     }
-    if (SPIF_WriteEnable(Handle) == false)
+    if (SPIF_WriteEnable(Handle) != 0)
     {
       break;
     }
@@ -916,7 +916,7 @@ bool SPIF_EraseSector(SPIF_HandleTypeDef *Handle, uint32_t Sector)
       tx[2] = (address & 0x00FF0000) >> 16;
       tx[3] = (address & 0x0000FF00) >> 8;
       tx[4] = (address & 0x000000FF);
-      if (SPIF_Transmit(Handle, tx, 5, 100) == false)
+      if (SPIF_Transmit(Handle, tx, 5, 100) != 0)
       {
         SPIF_CsPin(Handle, 1);
         break;
@@ -928,7 +928,7 @@ bool SPIF_EraseSector(SPIF_HandleTypeDef *Handle, uint32_t Sector)
       tx[1] = (address & 0x00FF0000) >> 16;
       tx[2] = (address & 0x0000FF00) >> 8;
       tx[3] = (address & 0x000000FF);
-      if (SPIF_Transmit(Handle, tx, 4, 100) == false)
+      if (SPIF_Transmit(Handle, tx, 4, 100) != 0)
       {
         SPIF_CsPin(Handle, 1);
         break;
@@ -938,7 +938,7 @@ bool SPIF_EraseSector(SPIF_HandleTypeDef *Handle, uint32_t Sector)
     if (SPIF_WaitForWriting(Handle, 1000))
     {
       dprintf("SPIF_EraseSector() DONE AFTER %ld ms\r\n", HAL_GetTick() - dbgTime);
-      retVal = true;
+      retVal = 0;
     }
 
   } while (0);
@@ -957,12 +957,12 @@ bool SPIF_EraseSector(SPIF_HandleTypeDef *Handle, uint32_t Sector)
   * @param  *Handle: Pointer to SPIF_HandleTypeDef structure
   * @param  Sector: Selected Block
   *
-  * @retval bool: true or false
+  * @retval uint8_t: true or false
   */
-bool SPIF_EraseBlock(SPIF_HandleTypeDef *Handle, uint32_t Block)
+uint8_t SPIF_EraseBlock(SPIF_HandleTypeDef *Handle, uint32_t Block)
 {
   SPIF_Lock(Handle);
-  bool retVal = false;
+  uint8_t retVal = 0;
   uint32_t address = Block * SPIF_BLOCK_SIZE;
   uint8_t tx[5];
   do
@@ -976,7 +976,7 @@ bool SPIF_EraseBlock(SPIF_HandleTypeDef *Handle, uint32_t Block)
       dprintf("SPIF_EraseBlock() ERROR Block NUMBER\r\n");
       break;
     }
-    if (SPIF_WriteEnable(Handle) == false)
+    if (SPIF_WriteEnable(Handle) != 0)
     {
       break;
     }
@@ -988,7 +988,7 @@ bool SPIF_EraseBlock(SPIF_HandleTypeDef *Handle, uint32_t Block)
       tx[2] = (address & 0x00FF0000) >> 16;
       tx[3] = (address & 0x0000FF00) >> 8;
       tx[4] = (address & 0x000000FF);
-      if (SPIF_Transmit(Handle, tx, 5, 100) == false)
+      if (SPIF_Transmit(Handle, tx, 5, 100) != 0)
       {
         SPIF_CsPin(Handle, 1);
         break;
@@ -1000,7 +1000,7 @@ bool SPIF_EraseBlock(SPIF_HandleTypeDef *Handle, uint32_t Block)
       tx[1] = (address & 0x00FF0000) >> 16;
       tx[2] = (address & 0x0000FF00) >> 8;
       tx[3] = (address & 0x000000FF);
-      if (SPIF_Transmit(Handle, tx, 4, 100) == false)
+      if (SPIF_Transmit(Handle, tx, 4, 100) != 0)
       {
         SPIF_CsPin(Handle, 1);
         break;
@@ -1010,7 +1010,7 @@ bool SPIF_EraseBlock(SPIF_HandleTypeDef *Handle, uint32_t Block)
     if (SPIF_WaitForWriting(Handle, 3000))
     {
       dprintf("SPIF_EraseBlock() DONE AFTER %ld ms\r\n", HAL_GetTick() - dbgTime);
-      retVal = true;
+      retVal = 0;
     }
 
   } while (0);
@@ -1032,12 +1032,12 @@ bool SPIF_EraseBlock(SPIF_HandleTypeDef *Handle, uint32_t Block)
   * @param  *Data: Pointer to Data
   * @param  Size: The length of data should be written. (in byte)
   *
-  * @retval bool: true or false
+  * @retval uint8_t: true or false
   */
-bool SPIF_WriteAddress(SPIF_HandleTypeDef *Handle, uint32_t Address, uint8_t *Data, uint32_t Size)
+uint8_t SPIF_WriteAddress(SPIF_HandleTypeDef *Handle, uint32_t Address, uint8_t *Data, uint32_t Size)
 {
   SPIF_Lock(Handle);
-  bool retVal = false;
+  uint8_t retVal = 0;
   uint32_t page, add, offset, remaining, length, maximum, index = 0;
   add = Address;
   remaining = Size;
@@ -1054,7 +1054,7 @@ bool SPIF_WriteAddress(SPIF_HandleTypeDef *Handle, uint32_t Address, uint8_t *Da
     {
       length = maximum;
     }
-    if (SPIF_WriteFn(Handle, page, &Data[index], length, offset) == false)
+    if (SPIF_WriteFn(Handle, page, &Data[index], length, offset) != 0)
     {
       break;
     }
@@ -1063,7 +1063,7 @@ bool SPIF_WriteAddress(SPIF_HandleTypeDef *Handle, uint32_t Address, uint8_t *Da
     remaining -= length;
     if (remaining == 0)
     {
-      retVal = true;
+      retVal = 0;
       break;
     }
 
@@ -1086,12 +1086,12 @@ bool SPIF_WriteAddress(SPIF_HandleTypeDef *Handle, uint32_t Address, uint8_t *Da
   * @param  Size: The length of data should be written. (in byte)
   * @param  Offset: The start point for writing data. (in byte)
   *
-  * @retval bool: true or false
+  * @retval uint8_t: true or false
   */
-bool SPIF_WritePage(SPIF_HandleTypeDef *Handle, uint32_t PageNumber, uint8_t *Data, uint32_t Size, uint32_t Offset)
+uint8_t SPIF_WritePage(SPIF_HandleTypeDef *Handle, uint32_t PageNumber, uint8_t *Data, uint32_t Size, uint32_t Offset)
 {
   SPIF_Lock(Handle);
-  bool retVal = false;
+  uint8_t retVal = 0;
   retVal = SPIF_WriteFn(Handle, PageNumber, Data, Size, Offset);
   SPIF_UnLock(Handle);
   return retVal;
@@ -1110,17 +1110,17 @@ bool SPIF_WritePage(SPIF_HandleTypeDef *Handle, uint32_t PageNumber, uint8_t *Da
   * @param  Size: The length of data should be written. (in byte)
   * @param  Offset: The start point for writing data. (in byte)
   *
-  * @retval bool: true or false
+  * @retval uint8_t: true or false
   */
-bool SPIF_WriteSector(SPIF_HandleTypeDef *Handle, uint32_t SectorNumber, uint8_t *Data, uint32_t Size, uint32_t Offset)
+uint8_t SPIF_WriteSector(SPIF_HandleTypeDef *Handle, uint32_t SectorNumber, uint8_t *Data, uint32_t Size, uint32_t Offset)
 {
   SPIF_Lock(Handle);
-  bool retVal = true;
+  uint8_t retVal = 0;
   do
   {
     if (Offset >= SPIF_SECTOR_SIZE)
     {
-      retVal = false;
+      retVal = 1;
       break;
     }
     if (Size > (SPIF_SECTOR_SIZE - Offset))
@@ -1135,9 +1135,9 @@ bool SPIF_WriteSector(SPIF_HandleTypeDef *Handle, uint32_t SectorNumber, uint8_t
     while (remainingBytes > 0 && pageNumber < ((SectorNumber + 1) * (SPIF_SECTOR_SIZE / SPIF_PAGE_SIZE)))
     {
       uint32_t bytesToWrite = (remainingBytes > (SPIF_PAGE_SIZE - pageOffset)) ? (SPIF_PAGE_SIZE - pageOffset) : remainingBytes;
-      if (SPIF_WriteFn(Handle, pageNumber, Data + bytesWritten, bytesToWrite, pageOffset) == false)
+      if (SPIF_WriteFn(Handle, pageNumber, Data + bytesWritten, bytesToWrite, pageOffset) != 0)
       {
-        retVal = false;
+        retVal = 1;
         break;
       }
       bytesWritten += bytesToWrite;
@@ -1163,17 +1163,17 @@ bool SPIF_WriteSector(SPIF_HandleTypeDef *Handle, uint32_t SectorNumber, uint8_t
   * @param  Size: The length of data should be written. (in byte)
   * @param  Offset: The start point for writing data. (in byte)
   *
-  * @retval bool: true or false
+  * @retval uint8_t: true or false
   */
-bool SPIF_WriteBlock(SPIF_HandleTypeDef *Handle, uint32_t BlockNumber, uint8_t *Data, uint32_t Size, uint32_t Offset)
+uint8_t SPIF_WriteBlock(SPIF_HandleTypeDef *Handle, uint32_t BlockNumber, uint8_t *Data, uint32_t Size, uint32_t Offset)
 {
   SPIF_Lock(Handle);
-  bool retVal = true;
+  uint8_t retVal = 0;
   do
   {
     if (Offset >= SPIF_BLOCK_SIZE)
     {
-      retVal = false;
+      retVal = 1;
       break;
     }
     if (Size > (SPIF_BLOCK_SIZE - Offset))
@@ -1188,9 +1188,9 @@ bool SPIF_WriteBlock(SPIF_HandleTypeDef *Handle, uint32_t BlockNumber, uint8_t *
     while (remainingBytes > 0 && pageNumber < ((BlockNumber + 1) * (SPIF_BLOCK_SIZE / SPIF_PAGE_SIZE)))
     {
       uint32_t bytesToWrite = (remainingBytes > (SPIF_PAGE_SIZE - pageOffset)) ? (SPIF_PAGE_SIZE - pageOffset) : remainingBytes;
-      if (SPIF_WriteFn(Handle, pageNumber, Data + bytesWritten, bytesToWrite, pageOffset) == false)
+      if (SPIF_WriteFn(Handle, pageNumber, Data + bytesWritten, bytesToWrite, pageOffset) != 0)
       {
-        retVal = false;
+        retVal = 1;
         break;
       }
       bytesWritten += bytesToWrite;
@@ -1216,12 +1216,12 @@ bool SPIF_WriteBlock(SPIF_HandleTypeDef *Handle, uint32_t BlockNumber, uint8_t *
   * @param  *Data: Pointer to Data (output)
   * @param  Size: The length of data should be written. (in byte)
   *
-  * @retval bool: true or false
+  * @retval uint8_t: true or false
   */
-bool SPIF_ReadAddress(SPIF_HandleTypeDef *Handle, uint32_t Address, uint8_t *Data, uint32_t Size)
+uint8_t SPIF_ReadAddress(SPIF_HandleTypeDef *Handle, uint32_t Address, uint8_t *Data, uint32_t Size)
 {
   SPIF_Lock(Handle);
-  bool retVal = false;
+  uint8_t retVal = 0;
   retVal = SPIF_ReadFn(Handle, Address, Data, Size);
   SPIF_UnLock(Handle);
   return retVal;
@@ -1239,12 +1239,12 @@ bool SPIF_ReadAddress(SPIF_HandleTypeDef *Handle, uint32_t Address, uint8_t *Dat
   * @param  Size: The length of data should be read. (in byte)
   * @param  Offset: The start point for Reading data. (in byte)
   *
-  * @retval bool: true or false
+  * @retval uint8_t: true or false
   */
-bool SPIF_ReadPage(SPIF_HandleTypeDef *Handle, uint32_t PageNumber, uint8_t *Data, uint32_t Size, uint32_t Offset)
+uint8_t SPIF_ReadPage(SPIF_HandleTypeDef *Handle, uint32_t PageNumber, uint8_t *Data, uint32_t Size, uint32_t Offset)
 {
   SPIF_Lock(Handle);
-  bool retVal = false;
+  uint8_t retVal = 0;
   uint32_t address = SPIF_PageToAddress(PageNumber) + Offset;
   uint32_t maximum = SPIF_PAGE_SIZE - Offset;
   if (Size > maximum)
@@ -1268,12 +1268,12 @@ bool SPIF_ReadPage(SPIF_HandleTypeDef *Handle, uint32_t PageNumber, uint8_t *Dat
   * @param  Size: The length of data should be read. (in byte)
   * @param  Offset: The start point for Reading data. (in byte)
   *
-  * @retval bool: true or false
+  * @retval uint8_t: true or false
   */
-bool SPIF_ReadSector(SPIF_HandleTypeDef *Handle, uint32_t SectorNumber, uint8_t *Data, uint32_t Size, uint32_t Offset)
+uint8_t SPIF_ReadSector(SPIF_HandleTypeDef *Handle, uint32_t SectorNumber, uint8_t *Data, uint32_t Size, uint32_t Offset)
 {
   SPIF_Lock(Handle);
-  bool retVal = false;
+  uint8_t retVal = 0;
   uint32_t address = SPIF_SectorToAddress(SectorNumber) + Offset;
   uint32_t maximum = SPIF_SECTOR_SIZE - Offset;
   if (Size > maximum)
@@ -1297,12 +1297,12 @@ bool SPIF_ReadSector(SPIF_HandleTypeDef *Handle, uint32_t SectorNumber, uint8_t 
   * @param  Size: The length of data should be read. (in byte)
   * @param  Offset: The start point for Reading data. (in byte)
   *
-  * @retval bool: true or false
+  * @retval uint8_t: true or false
   */
-bool SPIF_ReadBlock(SPIF_HandleTypeDef *Handle, uint32_t BlockNumber, uint8_t *Data, uint32_t Size, uint32_t Offset)
+uint8_t SPIF_ReadBlock(SPIF_HandleTypeDef *Handle, uint32_t BlockNumber, uint8_t *Data, uint32_t Size, uint32_t Offset)
 {
   SPIF_Lock(Handle);
-  bool retVal = false;
+  uint8_t retVal = 0;
   uint32_t address = SPIF_BlockToAddress(BlockNumber) + Offset;
   uint32_t maximum = SPIF_BLOCK_SIZE - Offset;
   if (Size > maximum)
