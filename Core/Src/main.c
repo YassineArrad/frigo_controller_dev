@@ -111,6 +111,7 @@ uint8_t RxData[8];
 CAN_FilterTypeDef canFilterConfig;
 
 uint8_t datacheck = 0;
+uint8_t eepromFlag = 0;
 uint8_t inputs[5] = {0};
 uint32_t ADC_VAL[4] = {0};
 uint8_t isADCDone = 0;
@@ -355,52 +356,49 @@ int main(void)
 //  tm_send_data(2, 4);
 //  tm_send_data(3, 5);
 
-//  TxHeader.IDE = CAN_ID_STD;
-//  TxHeader.StdId = 0x446;
-//  TxHeader.RTR = CAN_RTR_DATA;
-//  TxHeader.DLC = 2;
-//
-//  TxData[0] = 50;
-//  TxData[1] = 0xaa;
-//
-//  canFilterConfig.FilterActivation = CAN_FILTER_ENABLE;
-//  canFilterConfig.FilterBank = 10;
-//  canFilterConfig.FilterFIFOAssignment = CAN_FILTER_FIFO0;
-//  canFilterConfig.FilterIdHigh = 0x103 << 5;
-//  canFilterConfig.FilterIdLow = 0;
-//  canFilterConfig.FilterMaskIdHigh = 0x103 << 5;
-//  canFilterConfig.FilterMaskIdLow = 0;
-//  canFilterConfig.FilterMode = CAN_FILTERMODE_IDMASK;
-//  canFilterConfig.FilterScale = CAN_FILTERSCALE_32BIT;
-//  canFilterConfig.SlaveStartFilterBank = 0;
-//
+  TxHeader.IDE = CAN_ID_STD;
+  TxHeader.StdId = 0x446;
+  TxHeader.RTR = CAN_RTR_DATA;
+  TxHeader.DLC = 2;
+
+  canFilterConfig.FilterActivation = CAN_FILTER_ENABLE;
+  canFilterConfig.FilterBank = 10;
+  canFilterConfig.FilterFIFOAssignment = CAN_FILTER_FIFO0;
+  canFilterConfig.FilterIdHigh = 0x107 << 5;
+  canFilterConfig.FilterIdLow = 0;
+  canFilterConfig.FilterMaskIdHigh = 0x100 << 5;
+  canFilterConfig.FilterMaskIdLow = 0;
+  canFilterConfig.FilterMode = CAN_FILTERMODE_IDMASK;
+  canFilterConfig.FilterScale = CAN_FILTERSCALE_32BIT;
+  canFilterConfig.SlaveStartFilterBank = 0;
+
   uint8_t res = 0;
-//
-//
-//  res = HAL_CAN_ConfigFilter(&hcan1, &canFilterConfig);
-//  if (res != 0) {
-//	  Error_Handler();
-//  }
-//
-//  res = HAL_CAN_Start(&hcan1);
-//  if (res != 0) {
-//	  Error_Handler();
-//  }
-//
-//  res = HAL_CAN_ActivateNotification(&hcan1, CAN_IT_RX_FIFO0_MSG_PENDING);
-//  if (res != 0) {
-//	  Error_Handler();
-//  }
-//
-//
-//  res = HAL_ADC_Start_DMA(&hadc1, ADC_VAL, 4);
-//  if (res != 0) {
-//	  Error_Handler();
-//  }
-//
-//  uint8_t adc_count = 0;
-//  uint32_t adc_measure[4] = {0};
-//  uint16_t adc_res[4] = {0};
+
+
+  res = HAL_CAN_ConfigFilter(&hcan1, &canFilterConfig);
+  if (res != 0) {
+	  Error_Handler();
+  }
+
+  res = HAL_CAN_Start(&hcan1);
+  if (res != 0) {
+	  Error_Handler();
+  }
+
+  res = HAL_CAN_ActivateNotification(&hcan1, CAN_IT_RX_FIFO0_MSG_PENDING);
+  if (res != 0) {
+	  Error_Handler();
+  }
+
+
+  res = HAL_ADC_Start_DMA(&hadc1, ADC_VAL, 4);
+  if (res != 0) {
+	  Error_Handler();
+  }
+
+  uint8_t adc_count = 0;
+  uint32_t adc_measure[4] = {0};
+  uint16_t adc_res[4] = {0};
 
 
   res = SPIF_Init(&hwq25xx, &hspi2, FLASH_CS_GPIO_Port, FLASH_CS_Pin);
@@ -413,7 +411,7 @@ int main(void)
 	  Error_Handler();
   }
 
-  uint8_t writeBuf[2] = {0xAA, 0xBB};
+//  uint8_t writeBuf[2] = {0xAA, 0xBB};
   uint8_t readBuf[8] = {0};
 
 //  res = eeprom_write(0, writeBuf, 2);
@@ -457,31 +455,38 @@ int main(void)
 		  HAL_Delay(500);
 	  }
 
-//	  if(isADCDone == 1) {
-//		  if(adc_count < 10) {
-//			  adc_count++;
-//			  for(uint8_t i = 0; i < 4; i++) {
-//				  adc_measure[i] += ADC_VAL[i];
-//			  }
-//		  } else {
-//			  for(uint8_t i = 0; i < 4; i++) {
-//				  adc_res[i] = calc_temperature(adc_measure[i]);
-//			  }
-//			  for(uint8_t i = 0; i < 4; i++) {
-//				  adc_measure[i] = 0;
-//			  }
-//
-//			  adc_count = 0;
-//		  }
-//		  isADCDone = 0;
-//		  HAL_ADC_Start_DMA(&hadc1, ADC_VAL, 4);
-//	  }
+	  if(eepromFlag == 1) {
+		  eepromFlag = 0;
 
-//	  HAL_StatusTypeDef res = HAL_CAN_AddTxMessage(&hcan1, &TxHeader, TxData, &TxMailbox);
-//
-//	  if(res != HAL_OK) {
-//		  Error_Handler();
-//	  }
+		  TxData[0] = readBuf[0];
+		  TxData[1] = readBuf[1];
+
+		  res = HAL_CAN_AddTxMessage(&hcan1, &TxHeader, TxData, &TxMailbox);
+		  if(res != HAL_OK) {
+			  Error_Handler();
+		  }
+
+	  }
+
+	  if(isADCDone == 1) {
+		  if(adc_count < 10) {
+			  adc_count++;
+			  for(uint8_t i = 0; i < 4; i++) {
+				  adc_measure[i] += ADC_VAL[i];
+			  }
+		  } else {
+			  for(uint8_t i = 0; i < 4; i++) {
+				  adc_res[i] = calc_temperature(adc_measure[i]);
+			  }
+			  for(uint8_t i = 0; i < 4; i++) {
+				  adc_measure[i] = 0;
+			  }
+
+			  adc_count = 0;
+		  }
+		  isADCDone = 0;
+		  HAL_ADC_Start_DMA(&hadc1, ADC_VAL, 4);
+	  }
 
     /* USER CODE END WHILE */
 
@@ -549,9 +554,13 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
   {
     Error_Handler();
   }
-  if ((RxHeader.StdId == 0x103))
+  if (RxHeader.StdId == 0x103)
   {
 	  datacheck = RxData[0];
+  }
+  if(RxHeader.StdId == 0x104 && RxHeader.RTR == CAN_RTR_REMOTE)
+  {
+	  eepromFlag = RxData[0];
   }
 }
 /* USER CODE END 4 */
