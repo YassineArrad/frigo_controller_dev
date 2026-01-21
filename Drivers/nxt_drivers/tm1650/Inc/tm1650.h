@@ -34,6 +34,8 @@ typedef struct {
     TIM_HandleTypeDef *timer;
 } tm1650_t;
 
+extern const uint8_t tm1650_number[10];
+
 void tm1650_init(tm1650_t *handle);
 void setDio(Dio_dir_t io);
 void delay_us(uint32_t us);

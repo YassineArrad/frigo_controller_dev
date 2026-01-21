@@ -74,11 +74,6 @@
 #define B 0.0002538930f
 #define C 0.0000001816f
 
-#define CLK_UP HAL_GPIO_WritePin(TM_CLK_GPIO_Port, TM_CLK_Pin, SET)
-#define CLK_DN HAL_GPIO_WritePin(TM_CLK_GPIO_Port, TM_CLK_Pin, RESET)
-#define DIO_UP HAL_GPIO_WritePin(TM_DATA_GPIO_Port, TM_DATA_Pin, SET)
-#define DIO_DN HAL_GPIO_WritePin(TM_DATA_GPIO_Port, TM_DATA_Pin, RESET)
-
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -176,9 +171,13 @@ uint8_t eeprom_deinit() {
 	return at24cxx_deinit(&gs_handle);
 }
 
-
-
-
+void displayNumber(uint16_t number, uint8_t dot_pos) {
+	UNUSED(dot_pos);
+	tm1650_send_data(0, tm1650_number[(int)(number / 1000) % 10]);
+	tm1650_send_data(1, tm1650_number[(int)(number / 100) % 10]);
+	tm1650_send_data(2, tm1650_number[(int)(number / 10) % 10]);
+	tm1650_send_data(3, tm1650_number[number % 10]);
+}
 
 /* USER CODE END 0 */
 
@@ -253,7 +252,6 @@ int main(void)
 
   uint8_t res = 0;
 
-
   // CAN
 
   res = HAL_CAN_ConfigFilter(&hcan1, &canFilterConfig);
@@ -271,7 +269,6 @@ int main(void)
 	  Error_Handler();
   }
 
-
   // ADC
   res = HAL_ADC_Start_DMA(&hadc1, ADC_VAL, 4);
   if (res != 0) {
@@ -283,14 +280,12 @@ int main(void)
   uint16_t adc_res[4] = {0};
 
   // FLASH
-
   res = SPIF_Init(&hwq25xx, &hspi2, FLASH_CS_GPIO_Port, FLASH_CS_Pin);
   if (res != 0) {
 	  Error_Handler();
   }
 
   // EEPROM
-
   res = eeprom_init(AT24C08, AT24CXX_ADDRESS_A011);
   if (res != 0) {
 	  Error_Handler();
@@ -308,6 +303,7 @@ int main(void)
 	  Error_Handler();
   }
 
+  // DISPLAY
   display.clk_port = TM_CLK_GPIO_Port;
   display.dio_port = TM_DATA_GPIO_Port;
   display.clk_pin = TM_CLK_Pin;
@@ -318,35 +314,11 @@ int main(void)
   tm1650_setupDisplay(7, 0, 1);
   tm1650_clearDisplay();
 
-  tm1650_send_data(0, 0xAF);
-  tm1650_send_data(1, 0xff);
-  tm1650_send_data(2, 0xff);
-  tm1650_send_data(3, 0xff);
+  for(uint16_t i = 0; i < 10000; i++) {
+	  displayNumber(i, 0);
+	  HAL_Delay(10);
+  }
 
-//  tm_start();
-//  tm_send(TM_MODE_COMMAND);
-//  tm_send(TM_DISPLAY_COMMAND(3, 0, 1));
-//  tm_stop();
-//
-//  tm_start();
-//  tm_send(TM_MEMORY_ADDRESS(0));
-//  tm_send(0xa4);
-//  tm_stop();
-//
-//  tm_start();
-//  tm_send(TM_MEMORY_ADDRESS(1));
-//  tm_send(0xa4);
-//  tm_stop();
-//
-//  tm_start();
-//  tm_send(TM_MEMORY_ADDRESS(2));
-//  tm_send(0xa4);
-//  tm_stop();
-//
-//  tm_start();
-//  tm_send(TM_MEMORY_ADDRESS(3));
-//  tm_send(0xa4);
-//  tm_stop();
 
   /* USER CODE END 2 */
 
