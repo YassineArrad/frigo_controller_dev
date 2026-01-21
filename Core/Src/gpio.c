@@ -68,10 +68,10 @@ void MX_GPIO_Init(void)
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(OUT3_GPIO_Port, OUT3_Pin, GPIO_PIN_RESET);
 
-  /*Configure GPIO pins : LED1_Pin OUT9_Pin FLASH_CS_Pin OUT1_Pin
-                           OUT2_Pin */
-  GPIO_InitStruct.Pin = LED1_Pin|OUT9_Pin|FLASH_CS_Pin|OUT1_Pin
-                          |OUT2_Pin;
+  /*Configure GPIO pins : LED1_Pin OUT9_Pin FLASH_CS_Pin TM_CLK_Pin
+                           OUT1_Pin OUT2_Pin */
+  GPIO_InitStruct.Pin = LED1_Pin|OUT9_Pin|FLASH_CS_Pin|TM_CLK_Pin
+                          |OUT1_Pin|OUT2_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
@@ -105,12 +105,12 @@ void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
-  /*Configure GPIO pins : TM_CLK_Pin TM_DATA_Pin */
-  GPIO_InitStruct.Pin = TM_CLK_Pin|TM_DATA_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  /*Configure GPIO pin : TM_DATA_Pin */
+  GPIO_InitStruct.Pin = TM_DATA_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_OD;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
-  HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(TM_DATA_GPIO_Port, &GPIO_InitStruct);
 
   /*Configure GPIO pin : IN1_Pin */
   GPIO_InitStruct.Pin = IN1_Pin;

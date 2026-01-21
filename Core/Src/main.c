@@ -34,6 +34,7 @@
 #include "wq25xx.h"
 #include "at24cxxx_interface.h"
 #include "at24cxxx.h"
+#include "tm1650.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -78,19 +79,6 @@
 #define DIO_UP HAL_GPIO_WritePin(TM_DATA_GPIO_Port, TM_DATA_Pin, SET)
 #define DIO_DN HAL_GPIO_WritePin(TM_DATA_GPIO_Port, TM_DATA_Pin, RESET)
 
-#define TM16XX_CMD_DATA_AUTO 0x40
-#define TM16XX_CMD_DATA_READ 0x42     // command to read data used on two wire interfaces of TM1637
-#define TM16XX_CMD_DATA_FIXED 0x44
-#define TM16XX_CMD_DISPLAY 0x80
-#define TM16XX_CMD_ADDRESS 0xC0
-
-#define TM1650_DISPMODE_4x8 0x01
-#define TM1650_DISPMODE_4x7 0x09
-
-#define TM1650_CMD_MODE  0x48
-#define TM1650_CMD_DATA_READ  0x4F		// 0x4F is compatible with FD650 FD650B, TM1650 datasheet mentions both 0x49 and 0x4F, see pull request #19
-#define TM1650_CMD_ADDRESS  0x68
-
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -120,6 +108,8 @@ uint8_t count = 0;
 SPIF_HandleTypeDef hwq25xx;
 
 static at24cxx_handle_t gs_handle;
+
+tm1650_t display;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -186,99 +176,9 @@ uint8_t eeprom_deinit() {
 	return at24cxx_deinit(&gs_handle);
 }
 
-void setDio(uint8_t io) {
-  GPIO_InitTypeDef GPIO_InitStruct = {0};
 
-  if(io == 1) {
-    /*Configure GPIO pin : tm_dio_Pin */
-    GPIO_InitStruct.Pin = TM_DATA_Pin;
-    GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
-    GPIO_InitStruct.Pull = GPIO_PULLUP;
-    HAL_GPIO_Init(TM_DATA_GPIO_Port, &GPIO_InitStruct);
-  } else {
-    /*Configure GPIO pin : tm_dio_Pin */
-	GPIO_InitStruct.Pin = TM_DATA_Pin;
-	GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-	GPIO_InitStruct.Pull = GPIO_NOPULL;
-	GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
-	HAL_GPIO_Init(TM_DATA_GPIO_Port, &GPIO_InitStruct);
-  }
-}
 
-void delay_us(uint32_t us) {
-	uint32_t start = TIM6->CNT;
-	uint32_t duration = us * 64;
-	while(TIM6->CNT - start < duration);
-}
 
-void tm_start() {
-	DIO_UP;
-	CLK_UP;
-	delay_us(100);
-	DIO_DN;
-	CLK_DN;
-	delay_us(100);
-}
-
-void tm_stop() {
-	DIO_DN;
-	CLK_DN;
-	delay_us(100);
-	CLK_UP;
-	DIO_UP;
-	delay_us(100);
-}
-
-void tm_send(uint8_t data) {
-	for(uint8_t i = 0; i < 8; i++) {
-		CLK_DN;
-		delay_us(100);
-		data & 0x80 ? DIO_UP : DIO_DN;
-		delay_us(100);
-		data <<= 1;
-		CLK_UP;
-		delay_us(100);
-	}
-	delay_us(200);
-
-	CLK_DN;
-	setDio(1);
-	delay_us(100);
-	CLK_UP;
-	delay_us(100);
-	uint8_t ack = HAL_GPIO_ReadPin(TM_DATA_GPIO_Port, TM_DATA_Pin);
-	if (ack == 0)
-	  DIO_DN;
-	setDio(0);
-}
-
-void tm_send_command(uint8_t cmd) {
-	tm_start();
-	tm_send(cmd);
-	tm_stop();
-}
-
-void tm_send_data(uint8_t address, uint8_t data) {
-	tm_send_command(TM16XX_CMD_DATA_FIXED);							// use fixed addressing for data
-	tm_start();
-	tm_send(TM1650_CMD_ADDRESS | address<<1);						// address command + address
-	tm_send(data);
-	tm_stop();
-}
-
-void clearDisplay() {
-	for (uint8_t i = 0; i < 1; i++) {
-		tm_send_data(i, 0);
-	}
-}
-
-void setupDisplay(uint8_t active, uint8_t intensity) {
-	if(intensity <= 0 || intensity > 7) intensity = 7;
-	tm_start();
-	tm_send(TM1650_CMD_MODE);
-	tm_send( (intensity << 4) | (active ? 0x01 : 0x00));
-	tm_stop();
-}
 
 /* USER CODE END 0 */
 
@@ -322,9 +222,6 @@ int main(void)
   MX_TIM6_Init();
   /* USER CODE BEGIN 2 */
 
-  // start timer
-  HAL_TIM_Base_Start(&htim6);
-
   // turn off all output
   OUT1(RESET);
   OUT2(RESET);
@@ -337,24 +234,6 @@ int main(void)
   OUT9(RESET);
 
   LED1(RESET);
-
-//  tm_start();
-//  tm_send(TM1650_CMD_MODE);
-//  tm_send(0x71);
-//  tm_stop();
-//
-//  tm_start();
-//  tm_send(TM1650_CMD_ADDRESS);
-//  tm_send(0x03);
-//  tm_stop();
-
-//  clearDisplay();
-//  setupDisplay(1, 7);
-//  tm_send_command(0x71);
-//  tm_send_data(0, 2);
-//  tm_send_data(1, 3);
-//  tm_send_data(2, 4);
-//  tm_send_data(3, 5);
 
   TxHeader.IDE = CAN_ID_STD;
   TxHeader.StdId = 0x446;
@@ -375,6 +254,8 @@ int main(void)
   uint8_t res = 0;
 
 
+  // CAN
+
   res = HAL_CAN_ConfigFilter(&hcan1, &canFilterConfig);
   if (res != 0) {
 	  Error_Handler();
@@ -391,6 +272,7 @@ int main(void)
   }
 
 
+  // ADC
   res = HAL_ADC_Start_DMA(&hadc1, ADC_VAL, 4);
   if (res != 0) {
 	  Error_Handler();
@@ -400,11 +282,14 @@ int main(void)
   uint32_t adc_measure[4] = {0};
   uint16_t adc_res[4] = {0};
 
+  // FLASH
 
   res = SPIF_Init(&hwq25xx, &hspi2, FLASH_CS_GPIO_Port, FLASH_CS_Pin);
   if (res != 0) {
 	  Error_Handler();
   }
+
+  // EEPROM
 
   res = eeprom_init(AT24C08, AT24CXX_ADDRESS_A011);
   if (res != 0) {
@@ -412,27 +297,56 @@ int main(void)
   }
 
 //  uint8_t writeBuf[2] = {0xAA, 0xBB};
-  uint8_t readBuf[8] = {0};
-
 //  res = eeprom_write(0, writeBuf, 2);
 //  if(res != 0) {
 //	  Error_Handler();
 //  }
 
+  uint8_t readBuf[8] = {0};
   res = eeprom_read(0, readBuf, 8);
   if(res != 0) {
 	  Error_Handler();
   }
 
+  display.clk_port = TM_CLK_GPIO_Port;
+  display.dio_port = TM_DATA_GPIO_Port;
+  display.clk_pin = TM_CLK_Pin;
+  display.dio_pin = TM_DATA_Pin;
+  display.timer = &htim6;
 
-  // working test
-  // start condition -> device address (\w R/W bit set to 0) -> word address byte -> data values
-  // device address A0
-  // word address 00
-  // data values AA BB
+  tm1650_init(&display);
+  tm1650_setupDisplay(7, 0, 1);
+  tm1650_clearDisplay();
 
-//  HAL_I2C_Mem_Write(&hi2c1, 0xA0, 0x02, I2C_MEMADD_SIZE_8BIT, writeBuf, 2, 100);
-//  HAL_I2C_Mem_Read(&hi2c1, 0xA0, 0x02, I2C_MEMADD_SIZE_8BIT, readBuf, 2, 100);
+  tm1650_send_data(0, 0xAF);
+  tm1650_send_data(1, 0xff);
+  tm1650_send_data(2, 0xff);
+  tm1650_send_data(3, 0xff);
+
+//  tm_start();
+//  tm_send(TM_MODE_COMMAND);
+//  tm_send(TM_DISPLAY_COMMAND(3, 0, 1));
+//  tm_stop();
+//
+//  tm_start();
+//  tm_send(TM_MEMORY_ADDRESS(0));
+//  tm_send(0xa4);
+//  tm_stop();
+//
+//  tm_start();
+//  tm_send(TM_MEMORY_ADDRESS(1));
+//  tm_send(0xa4);
+//  tm_stop();
+//
+//  tm_start();
+//  tm_send(TM_MEMORY_ADDRESS(2));
+//  tm_send(0xa4);
+//  tm_stop();
+//
+//  tm_start();
+//  tm_send(TM_MEMORY_ADDRESS(3));
+//  tm_send(0xa4);
+//  tm_stop();
 
   /* USER CODE END 2 */
 
