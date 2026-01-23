@@ -17,7 +17,6 @@
   */
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
-#include <ntc.h>
 #include "main.h"
 #include "adc.h"
 #include "can.h"
@@ -31,7 +30,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "math.h"
-//#include "ntc_table.h"
+#include "ntc.h"
 #include "wq25xx.h"
 #include "at24cxxx_interface.h"
 #include "at24cxxx.h"
@@ -65,17 +64,6 @@
 #define BTN_L() HAL_GPIO_ReadPin(BTN2_GPIO_Port, BTN2_Pin)
 #define BTN_K() HAL_GPIO_ReadPin(BTN3_GPIO_Port, BTN3_Pin)
 
-#define NTC_BETA                3950
-#define NTC_ROOM_TEMP           10000
-#define NTC_DIVIDER_RESISTANCE  10000.0f
-#define MAX_ADC_VALUE           4095
-#define SAMPLE_NUMBER           5
-
-/* constants of Steinhart-Hart equation */
-#define A 0.0008736528f
-#define B 0.0002538930f
-#define C 0.0000001816f
-
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -86,27 +74,33 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
+
+// CAN params
 CAN_TxHeaderTypeDef TxHeader;
 uint8_t TxData[8];
 uint32_t TxMailbox;
-
 CAN_RxHeaderTypeDef RxHeader;
 uint8_t RxData[8];
-
 CAN_FilterTypeDef canFilterConfig;
 
-uint8_t datacheck = 0;
-uint8_t eepromFlag = 0;
-uint8_t inputs[5] = {0};
-uint32_t ADC_VAL[4] = {0};
-uint8_t isADCDone = 0;
-uint8_t count = 0;
+// flags
+uint8_t can103_flag = 0;
+uint8_t can104_flag = 0;
+uint8_t adc_done_flag = 0;
 
+// ADC parameters
+uint8_t inputs[5] = {0};
+uint32_t ADC_DMA_RAW[4] = {0};
+
+// flash handle
 SPIF_HandleTypeDef hwq25xx;
 
+// EEPROM handle
 static at24cxx_handle_t gs_handle;
 
+// display handle
 tm1650_t display;
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -183,6 +177,9 @@ int main(void)
 {
 
   /* USER CODE BEGIN 1 */
+	uint8_t adc_samples_count = 0;
+	uint16_t adc_result[4] = {0};
+	uint32_t adc_accumulator[4] = {0};
 
   /* USER CODE END 1 */
 
@@ -264,14 +261,10 @@ int main(void)
   }
 
   // ADC
-  res = HAL_ADC_Start_DMA(&hadc1, ADC_VAL, 4);
+  res = HAL_ADC_Start_DMA(&hadc1, ADC_DMA_RAW, 4);
   if (res != 0) {
 	  Error_Handler();
   }
-
-  uint8_t adc_count = 0;
-  uint32_t adc_measure[4] = {0};
-  uint16_t adc_res[4] = {0};
 
   // FLASH
   res = SPIF_Init(&hwq25xx, &hspi2, FLASH_CS_GPIO_Port, FLASH_CS_Pin);
@@ -332,7 +325,7 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-	  if(datacheck == 1) {
+	  if(can103_flag == 1) {
 		  LED1(SET);
 		  HAL_Delay(500);
 		  LED1(RESET);
@@ -347,8 +340,8 @@ int main(void)
 		  HAL_Delay(500);
 	  }
 
-	  if(eepromFlag == 1) {
-		  eepromFlag = 0;
+	  if(can104_flag == 1) {
+		  can104_flag = 0;
 
 		  TxData[0] = readBuf[0];
 		  TxData[1] = readBuf[1];
@@ -360,26 +353,26 @@ int main(void)
 
 	  }
 
-	  if(isADCDone == 1) {
-		  if(adc_count < 10) {
-			  adc_count++;
+	  if(adc_done_flag == 1) {
+		  if(adc_samples_count < 10) {
+			  adc_samples_count++;
 			  for(uint8_t i = 0; i < 4; i++) {
-				  adc_measure[i] += ADC_VAL[i];
+				  adc_accumulator[i] += ADC_DMA_RAW[i];
 			  }
 		  } else {
 			  for(uint8_t i = 0; i < 4; i++) {
-				  adc_res[i] = NTC_ADC2Temperature((uint16_t)adc_measure[i] / 10);
+				  adc_result[i] = NTC_ADC2Temperature((uint16_t)adc_accumulator[i] / 10);
 			  }
 			  for(uint8_t i = 0; i < 4; i++) {
-				  adc_measure[i] = 0;
+				  adc_accumulator[i] = 0;
 			  }
 
-			  displayFloat((adc_res[1] / 10.0), 1);
+			  displayFloat((adc_result[1] / 10.0), 1);
 
-			  adc_count = 0;
+			  adc_samples_count = 0;
 		  }
-		  isADCDone = 0;
-		  HAL_ADC_Start_DMA(&hadc1, ADC_VAL, 4);
+		  adc_done_flag = 0;
+		  HAL_ADC_Start_DMA(&hadc1, ADC_DMA_RAW, 4);
 	  }
 
     /* USER CODE END WHILE */
@@ -439,7 +432,7 @@ void SystemClock_Config(void)
 
 /* USER CODE BEGIN 4 */
 void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc) {
-  isADCDone = 1;
+  adc_done_flag = 1;
 }
 
 void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
@@ -450,11 +443,11 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
   }
   if (RxHeader.StdId == 0x103)
   {
-	  datacheck = RxData[0];
+	  can103_flag = RxData[0];
   }
   if(RxHeader.StdId == 0x104 && RxHeader.RTR == CAN_RTR_REMOTE)
   {
-	  eepromFlag = RxData[0];
+	  can104_flag = 1;
   }
 }
 /* USER CODE END 4 */
