@@ -17,6 +17,7 @@
   */
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
+#include <ntc.h>
 #include "main.h"
 #include "adc.h"
 #include "can.h"
@@ -30,11 +31,12 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "math.h"
-#include "ntc_table.h"
+//#include "ntc_table.h"
 #include "wq25xx.h"
 #include "at24cxxx_interface.h"
 #include "at24cxxx.h"
-#include "tm1650.h"
+//#include "tm1650.h"
+#include "display.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -171,14 +173,6 @@ uint8_t eeprom_deinit() {
 	return at24cxx_deinit(&gs_handle);
 }
 
-void displayNumber(uint16_t number, uint8_t dot_pos) {
-	UNUSED(dot_pos);
-	tm1650_send_data(0, tm1650_number[(int)(number / 1000) % 10]);
-	tm1650_send_data(1, tm1650_number[(int)(number / 100) % 10]);
-	tm1650_send_data(2, tm1650_number[(int)(number / 10) % 10]);
-	tm1650_send_data(3, tm1650_number[number % 10]);
-}
-
 /* USER CODE END 0 */
 
 /**
@@ -310,14 +304,26 @@ int main(void)
   display.dio_pin = TM_DATA_Pin;
   display.timer = &htim6;
 
-  tm1650_init(&display);
-  tm1650_setupDisplay(7, 0, 1);
-  tm1650_clearDisplay();
+  displayInit(&display);
 
-  for(uint16_t i = 0; i < 10000; i++) {
-	  displayNumber(i, 0);
-	  HAL_Delay(10);
-  }
+//  displayInt(1);
+//  displayInt(10);
+//  displayInt(100);
+//  displayInt(1000);
+//
+//  displayFloat(344.36, 0);
+//  displayFloat(344.36, 1);
+//  displayFloat(344.36, 2);
+//  displayFloat(344.36, 3);
+//
+//  displayInt(39849);
+//  displayFloat(29334.135, 0);
+
+
+//  for(uint16_t i = 0; i < 10000; i++) {
+//	  displayNumber(i, 0);
+//	  HAL_Delay(10);
+//  }
 
 
   /* USER CODE END 2 */
@@ -362,11 +368,13 @@ int main(void)
 			  }
 		  } else {
 			  for(uint8_t i = 0; i < 4; i++) {
-				  adc_res[i] = calc_temperature(adc_measure[i]);
+				  adc_res[i] = NTC_ADC2Temperature((uint16_t)adc_measure[i] / 10);
 			  }
 			  for(uint8_t i = 0; i < 4; i++) {
 				  adc_measure[i] = 0;
 			  }
+
+			  displayFloat((adc_res[1] / 10.0), 1);
 
 			  adc_count = 0;
 		  }
