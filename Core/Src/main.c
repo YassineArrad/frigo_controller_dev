@@ -34,7 +34,9 @@
 #include "wq25xx.h"
 #include "at24cxxx_interface.h"
 #include "at24cxxx.h"
-//#include "tm1650.h"
+
+#include "config.h"
+#include "storage.h"
 #include "display.h"
 /* USER CODE END Includes */
 
@@ -96,7 +98,7 @@ uint32_t ADC_DMA_RAW[4] = {0};
 SPIF_HandleTypeDef hwq25xx;
 
 // EEPROM handle
-static at24cxx_handle_t gs_handle;
+static at24cxx_handle_t hat24cxx;
 
 // display handle
 tm1650_t display;
@@ -112,60 +114,7 @@ void SystemClock_Config(void);
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 
-uint8_t eeprom_init(at24cxx_t type, at24cxx_address_t address) {
-	uint8_t res;
 
-	DRIVER_AT24CXX_LINK_INIT(&gs_handle, at24cxx_handle_t);
-	DRIVER_AT24CXX_LINK_IIC_INIT(&gs_handle, at24cxx_interface_iic_init);
-	DRIVER_AT24CXX_LINK_IIC_DEINIT(&gs_handle, at24cxx_interface_iic_deinit);
-	DRIVER_AT24CXX_LINK_IIC_READ(&gs_handle, at24cxx_interface_iic_read);
-	DRIVER_AT24CXX_LINK_IIC_WRITE(&gs_handle, at24cxx_interface_iic_write);
-	DRIVER_AT24CXX_LINK_IIC_READ_ADDRESS16(&gs_handle, at24cxx_interface_iic_read_address16);
-	DRIVER_AT24CXX_LINK_IIC_WRITE_ADDRESS16(&gs_handle, at24cxx_interface_iic_write_address16);
-	DRIVER_AT24CXX_LINK_DELAY_MS(&gs_handle, at24cxx_interface_delay_ms);
-	DRIVER_AT24CXX_LINK_DEBUG_PRINT(&gs_handle, at24cxx_interface_debug_print);
-
-	/* set chip type */
-	res = at24cxx_set_type(&gs_handle, type);
-	if (res != 0)
-	{
-		at24cxx_interface_debug_print("at24cxx: set type failed.\n");
-
-		return 1;
-	}
-
-	/* set addr pin */
-	res = at24cxx_set_addr_pin(&gs_handle, address);
-	if (res != 0)
-	{
-		at24cxx_interface_debug_print("at24cxx: set address pin failed.\n");
-
-		return 1;
-	}
-
-	/* at24cxx init */
-	res = at24cxx_init(&gs_handle);
-	if (res != 0)
-	{
-		at24cxx_interface_debug_print("at24cxx: init failed.\n");
-
-		return 1;
-	}
-
-	return 0;
-}
-
-uint8_t eeprom_read(uint32_t address, uint8_t *buf, uint16_t len) {
-	return at24cxx_read(&gs_handle, address, buf, len);
-}
-
-uint8_t eeprom_write(uint32_t address, uint8_t *buf, uint16_t len) {
-	return at24cxx_write(&gs_handle, address, buf, len);
-}
-
-uint8_t eeprom_deinit() {
-	return at24cxx_deinit(&gs_handle);
-}
 
 /* USER CODE END 0 */
 
@@ -246,48 +195,107 @@ int main(void)
   // CAN
 
   res = HAL_CAN_ConfigFilter(&hcan1, &canFilterConfig);
-  if (res != 0) {
+  if (res) {
 	  Error_Handler();
   }
 
   res = HAL_CAN_Start(&hcan1);
-  if (res != 0) {
+  if (res) {
 	  Error_Handler();
   }
 
   res = HAL_CAN_ActivateNotification(&hcan1, CAN_IT_RX_FIFO0_MSG_PENDING);
-  if (res != 0) {
+  if (res) {
 	  Error_Handler();
   }
 
   // ADC
   res = HAL_ADC_Start_DMA(&hadc1, ADC_DMA_RAW, 4);
-  if (res != 0) {
+  if (res) {
 	  Error_Handler();
   }
 
   // FLASH
   res = SPIF_Init(&hwq25xx, &hspi2, FLASH_CS_GPIO_Port, FLASH_CS_Pin);
-  if (res != 0) {
+  if (res) {
 	  Error_Handler();
   }
 
   // EEPROM
-  res = eeprom_init(AT24C08, AT24CXX_ADDRESS_A011);
-  if (res != 0) {
-	  Error_Handler();
+  res = config_init(&hat24cxx, AT24C08, AT24CXX_ADDRESS_A011);
+  if(res) {
+    Error_Handler();
   }
 
-//  uint8_t writeBuf[2] = {0xAA, 0xBB};
-//  res = eeprom_write(0, writeBuf, 2);
-//  if(res != 0) {
-//	  Error_Handler();
-//  }
+  config_t config = {0};
 
-  uint8_t readBuf[8] = {0};
-  res = eeprom_read(0, readBuf, 8);
-  if(res != 0) {
-	  Error_Handler();
+  res = config_read(&hat24cxx, &config);
+  if(res) {
+    Error_Handler();
+  }
+
+  if(config.signature != CONFIG_SIGNATURE) {
+    // default configuration
+    config.signature = CONFIG_SIGNATURE;
+    config.min_temp = CONFIG_DEF_MIN_TEMP;
+    config.max_temp = CONFIG_DEF_MAX_TEMP;
+    config.sensor1_hyh = CONFIG_DEF_SEN1_HYH;
+    config.sensor1_hyl = CONFIG_DEF_SEN1_HYL;
+    config.sensor1_ofs = CONFIG_DEF_SEN1_OFS;
+    config.sensor2_hyh = CONFIG_DEF_SEN2_HYH;
+    config.sensor2_hyl = CONFIG_DEF_SEN2_HYL;
+    config.sensor2_ofs = CONFIG_DEF_SEN2_OFS;
+    config.sensor3_hyh = CONFIG_DEF_SEN3_HYH;
+    config.sensor3_hyl = CONFIG_DEF_SEN3_HYL;
+    config.sensor3_ofs = CONFIG_DEF_SEN3_OFS;
+    config.sensor4_hyh = CONFIG_DEF_SEN4_HYH;
+    config.sensor4_hyl = CONFIG_DEF_SEN4_HYL;
+    config.sensor4_ofs = CONFIG_DEF_SEN4_OFS;
+    res = config_write(&hat24cxx, &config);
+    if(res) {
+      Error_Handler();
+    }
+  } else {
+    // TODO: make validation function
+    // validate configuration
+    uint8_t validation = 0;
+
+    if(config.min_temp == 0xff || config.max_temp == 0xff || config.min_temp > config.max_temp) {
+      config.min_temp = CONFIG_DEF_MIN_TEMP;
+      config.max_temp = CONFIG_DEF_MAX_TEMP;
+      validation = 1;
+    }
+
+    if(config.sensor1_hyl == 0xff || config.sensor1_hyh == 0xff || config.sensor1_hyl > config.sensor1_hyh) {
+      config.sensor1_hyh = CONFIG_DEF_SEN1_HYH;
+      config.sensor1_hyl = CONFIG_DEF_SEN1_HYL;
+      validation = 1;
+    }
+
+    if(config.sensor2_hyl == 0xff || config.sensor2_hyh == 0xff || config.sensor2_hyl > config.sensor2_hyh) {
+      config.sensor2_hyh = CONFIG_DEF_SEN2_HYH;
+      config.sensor2_hyl = CONFIG_DEF_SEN2_HYL;
+      validation = 1;
+    }
+
+    if(config.sensor3_hyl == 0xff || config.sensor3_hyh == 0xff || config.sensor3_hyl > config.sensor3_hyh) {
+      config.sensor3_hyh = CONFIG_DEF_SEN3_HYH;
+      config.sensor3_hyl = CONFIG_DEF_SEN3_HYL;
+      validation = 1;
+    }
+
+    if(config.sensor4_hyl == 0xff || config.sensor4_hyh == 0xff || config.sensor4_hyl > config.sensor4_hyh) {
+      config.sensor4_hyh = CONFIG_DEF_SEN4_HYH;
+      config.sensor4_hyl = CONFIG_DEF_SEN4_HYL;
+      validation = 1;
+    }
+
+    if(validation) {
+      res = config_write(&hat24cxx, &config);
+      if(res) {
+        Error_Handler();
+      }
+    }
   }
 
   // DISPLAY
@@ -298,26 +306,6 @@ int main(void)
   display.timer = &htim6;
 
   displayInit(&display);
-
-//  displayInt(1);
-//  displayInt(10);
-//  displayInt(100);
-//  displayInt(1000);
-//
-//  displayFloat(344.36, 0);
-//  displayFloat(344.36, 1);
-//  displayFloat(344.36, 2);
-//  displayFloat(344.36, 3);
-//
-//  displayInt(39849);
-//  displayFloat(29334.135, 0);
-
-
-//  for(uint16_t i = 0; i < 10000; i++) {
-//	  displayNumber(i, 0);
-//	  HAL_Delay(10);
-//  }
-
 
   /* USER CODE END 2 */
 
@@ -343,8 +331,11 @@ int main(void)
 	  if(can104_flag == 1) {
 		  can104_flag = 0;
 
-		  TxData[0] = readBuf[0];
-		  TxData[1] = readBuf[1];
+		  TxData[0] = (uint8_t) (config.min_temp >> 8);
+		  TxData[1] = (uint8_t) (config.min_temp);
+		  TxData[2] = (uint8_t) (config.max_temp >> 8);
+		  TxData[3] = (uint8_t) (config.max_temp);
+		  TxHeader.DLC = 4;
 
 		  res = HAL_CAN_AddTxMessage(&hcan1, &TxHeader, TxData, &TxMailbox);
 		  if(res != HAL_OK) {
@@ -367,12 +358,20 @@ int main(void)
 				  adc_accumulator[i] = 0;
 			  }
 
-			  displayFloat((adc_result[1] / 10.0), 1);
-
 			  adc_samples_count = 0;
 		  }
 		  adc_done_flag = 0;
 		  HAL_ADC_Start_DMA(&hadc1, ADC_DMA_RAW, 4);
+	  }
+
+	  if(inputs[2] == 0) {
+		  displayFloat((float)(config.min_temp / 10), 1);
+	  }
+	  else if(inputs[3] == 0) {
+		  displayFloat((float)(config.max_temp / 10), 1);
+	  }
+	  else {
+		  displayFloat((adc_result[1] / 10.0), 1);
 	  }
 
     /* USER CODE END WHILE */
