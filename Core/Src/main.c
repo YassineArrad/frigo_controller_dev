@@ -31,9 +31,6 @@
 /* USER CODE BEGIN Includes */
 #include "math.h"
 #include "ntc.h"
-#include "wq25xx.h"
-#include "at24cxxx_interface.h"
-#include "at24cxxx.h"
 
 #include "config.h"
 #include "storage.h"
@@ -96,6 +93,7 @@ uint32_t ADC_DMA_RAW[4] = {0};
 
 // flash handle
 SPIF_HandleTypeDef hwq25xx;
+storage_t hstorage;
 
 // EEPROM handle
 static at24cxx_handle_t hat24cxx;
@@ -216,8 +214,16 @@ int main(void)
   }
 
   // FLASH
-  res = SPIF_Init(&hwq25xx, &hspi2, FLASH_CS_GPIO_Port, FLASH_CS_Pin);
-  if (res) {
+//  res = SPIF_Init(&hwq25xx, &hspi2, FLASH_CS_GPIO_Port, FLASH_CS_Pin);
+//  if (res) {
+//	  Error_Handler();
+//  }
+  hstorage.hspif = &hwq25xx;
+  hstorage.hspi = &hspi2;
+  hstorage.cs_port = FLASH_CS_GPIO_Port;
+  hstorage.cs_pin = FLASH_CS_Pin;
+  res = storage_init(&hstorage);
+  if(res) {
 	  Error_Handler();
   }
 
