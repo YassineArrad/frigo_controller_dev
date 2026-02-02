@@ -31,6 +31,7 @@
 /* USER CODE BEGIN Includes */
 #include "math.h"
 #include "ntc.h"
+#include "pcf8563.h"
 
 #include "config.h"
 #include "storage.h"
@@ -99,7 +100,10 @@ storage_t hstorage;
 static at24cxx_handle_t hat24cxx;
 
 // display handle
-tm1650_t display;
+tm1650_t hdisplay;
+
+// RTC
+RTCDateTime vrtc;
 
 /* USER CODE END PV */
 
@@ -127,6 +131,7 @@ int main(void)
 	uint8_t adc_samples_count = 0;
 	uint16_t adc_result[4] = {0};
 	uint32_t adc_accumulator[4] = {0};
+	uint8_t display_counter = 0;
 
   /* USER CODE END 1 */
 
@@ -190,6 +195,13 @@ int main(void)
 
   uint8_t res = 0;
 
+  // RTC
+
+  RTCDateTime date_time;
+  PCF8563_Init(&hi2c1);
+//  PCF8563_SetDateTime(&date_time);
+  PCF8563_GetDateTime(&date_time);
+
   // CAN
 
   res = HAL_CAN_ConfigFilter(&hcan1, &canFilterConfig);
@@ -213,11 +225,6 @@ int main(void)
 	  Error_Handler();
   }
 
-  // FLASH
-//  res = SPIF_Init(&hwq25xx, &hspi2, FLASH_CS_GPIO_Port, FLASH_CS_Pin);
-//  if (res) {
-//	  Error_Handler();
-//  }
   hstorage.hspif = &hwq25xx;
   hstorage.hspi = &hspi2;
   hstorage.cs_port = FLASH_CS_GPIO_Port;
@@ -305,13 +312,13 @@ int main(void)
   }
 
   // DISPLAY
-  display.clk_port = TM_CLK_GPIO_Port;
-  display.dio_port = TM_DATA_GPIO_Port;
-  display.clk_pin = TM_CLK_Pin;
-  display.dio_pin = TM_DATA_Pin;
-  display.timer = &htim6;
+  hdisplay.clk_port = TM_CLK_GPIO_Port;
+  hdisplay.dio_port = TM_DATA_GPIO_Port;
+  hdisplay.clk_pin = TM_CLK_Pin;
+  hdisplay.dio_pin = TM_DATA_Pin;
+  hdisplay.timer = &htim6;
 
-  displayInit(&display);
+  displayInit(&hdisplay);
 
   /* USER CODE END 2 */
 
@@ -331,7 +338,7 @@ int main(void)
 		  inputs[3] = BTN_R();
 		  inputs[4] = BTN_K();
 
-		  HAL_Delay(500);
+//		  HAL_Delay(500);
 	  }
 
 	  if(can104_flag == 1) {
@@ -371,13 +378,20 @@ int main(void)
 	  }
 
 	  if(inputs[2] == 0) {
-		  displayFloat((float)(config.min_temp / 10), 1);
+		  displayFloat((float)(config.min_temp / 10.0), 1);
 	  }
 	  else if(inputs[3] == 0) {
-		  displayFloat((float)(config.max_temp / 10), 1);
+		  displayFloat((float)(config.max_temp / 10.0), 1);
 	  }
 	  else {
-		  displayFloat((adc_result[1] / 10.0), 1);
+		  displayInt(display_counter);
+		  HAL_Delay(1000);
+		  displayFloat((float)(adc_result[display_counter] / 10.0), 1);
+		  HAL_Delay(1000);
+		  display_counter++;
+		  if(display_counter > 3) {
+			  display_counter = 0;
+		  }
 	  }
 
     /* USER CODE END WHILE */
