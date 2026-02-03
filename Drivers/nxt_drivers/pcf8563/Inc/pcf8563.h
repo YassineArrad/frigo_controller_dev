@@ -75,26 +75,26 @@ typedef struct
 	uint8_t		DayOfWeek;
 }RTCDateTime;
 
-void PCF8563_TEST1Enable(uint8_t Enable);
-void PCF8563_STOPEnable(uint8_t Enable);
-void PCF8563_TESTCEnable(uint8_t Enable);
-void PCF8563_InterruptEnable(uint8_t Enable);
-void PCF8563_AlarmFlagEnable(uint8_t Enable);
-void PCF8563_TimerFlagEnable(uint8_t Enable);
-void PCF8563_AlarmInterruptEnable(uint8_t Enable);
-void PCF8563_TimerInterruptEnable(uint8_t Enable);
+uint8_t PCF8563_TEST1Enable(uint8_t Enable);
+uint8_t PCF8563_STOPEnable(uint8_t Enable);
+uint8_t PCF8563_TESTCEnable(uint8_t Enable);
+uint8_t PCF8563_InterruptEnable(uint8_t Enable);
+uint8_t PCF8563_AlarmFlagEnable(uint8_t Enable);
+uint8_t PCF8563_TimerFlagEnable(uint8_t Enable);
+uint8_t PCF8563_AlarmInterruptEnable(uint8_t Enable);
+uint8_t PCF8563_TimerInterruptEnable(uint8_t Enable);
 
-void PCF8563_ClkoutFrequency(CLKOUT_Freq Frequency);
+uint8_t PCF8563_ClkoutFrequency(CLKOUT_Freq Frequency);
 void PCF8563_CalculateDateTime(RTCDateTime *DateTime);	// Use in DMA Complete Receive interrupt
 
-void PCF8563_SetDateTime(RTCDateTime *DateTime);
+uint8_t PCF8563_SetDateTime(RTCDateTime *DateTime);
 
 #ifdef PCF8563_USE_DMA
-void PCF8563_ReceiveDateTimeDMA(void);	// Use in PCF8563 Interrupt handler
+uint8_t PCF8563_ReceiveDateTimeDMA(void);	// Use in PCF8563 Interrupt handler
 #else
-void PCF8563_GetDateTime(RTCDateTime *DateTime);	// Use in blocking/interrupt mode in PCF8563_INT EXTI handler
+uint8_t PCF8563_GetDateTime(RTCDateTime *DateTime);	// Use in blocking/interrupt mode in PCF8563_INT EXTI handler
 #endif
 
-void PCF8563_Init(I2C_HandleTypeDef *hi2c);
+uint8_t PCF8563_Init(I2C_HandleTypeDef *hi2c);
 
 #endif /* NXT_DRIVERS_PCF8563_INC_PCF8563_H_ */

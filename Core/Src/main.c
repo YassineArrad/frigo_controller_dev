@@ -198,9 +198,15 @@ int main(void)
   // RTC
 
   RTCDateTime date_time;
-  PCF8563_Init(&hi2c1);
+  res = PCF8563_Init(&hi2c1);
+  if(res) {
+	  Error_Handler();
+  }
 //  PCF8563_SetDateTime(&date_time);
-  PCF8563_GetDateTime(&date_time);
+  res = PCF8563_GetDateTime(&date_time);
+  if(res) {
+	  Error_Handler();
+  }
 
   // CAN
 
