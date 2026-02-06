@@ -40,29 +40,67 @@
 
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN PTD */
+typedef enum {
+	NORMAL = 0,
+	OPENED_DOOR,
+	PERIODIC_DEFROST,
+	EVENT_DEFROST,
+	MAINTENANCE,
+} FSM_State_t;
+
+typedef struct {
+	uint8_t event_defrost_flag;
+	uint8_t periodic_defrost_flag;
+	uint8_t long_time_defrost_flag;
+	uint8_t high_interiour_temp_flag;
+	uint8_t low_interiour_temp_flag;
+	uint8_t anti_short_cycle_flag;
+	uint8_t long_time_door_open_flag;
+
+	uint32_t defrost_start_time;
+	uint32_t last_defrost_time;
+	uint32_t anti_short_cycle_start_time;
+	uint32_t door_open_start_time;
+
+	FSM_State_t fsm_state;
+} System_state_t;
+
+typedef struct {
+	uint16_t interiour_temperature;
+	uint16_t evap_temperature;
+
+	uint8_t compressor_status;
+	uint8_t defrost_fan_status;
+	uint8_t door_status;
+	uint8_t interiour_fans_status;
+	uint8_t interiour_light_status;
+} Hardware_state_t;
 
 /* USER CODE END PTD */
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-#define OUT1(x) HAL_GPIO_WritePin(OUT1_GPIO_Port, OUT1_Pin, x)
-#define OUT2(x) HAL_GPIO_WritePin(OUT2_GPIO_Port, OUT2_Pin, x)
-#define OUT3(x) HAL_GPIO_WritePin(OUT3_GPIO_Port, OUT3_Pin, x)
-#define OUT4(x) HAL_GPIO_WritePin(OUT4_GPIO_Port, OUT4_Pin, x)
-#define OUT5(x) HAL_GPIO_WritePin(OUT5_GPIO_Port, OUT5_Pin, x)
-#define OUT6(x) HAL_GPIO_WritePin(OUT6_GPIO_Port, OUT6_Pin, x)
-#define OUT7(x) HAL_GPIO_WritePin(OUT7_GPIO_Port, OUT7_Pin, x)
-#define OUT8(x) HAL_GPIO_WritePin(OUT8_GPIO_Port, OUT8_Pin, x)
-#define OUT9(x) HAL_GPIO_WritePin(OUT9_GPIO_Port, OUT9_Pin, x)
+#define FAN5(x) HAL_GPIO_WritePin(OUT1_GPIO_Port, OUT1_Pin, x)
+#define FAN4(x) HAL_GPIO_WritePin(OUT2_GPIO_Port, OUT2_Pin, x)
+#define FAN3(x) HAL_GPIO_WritePin(OUT3_GPIO_Port, OUT3_Pin, x)
+#define FAN2(x) HAL_GPIO_WritePin(OUT4_GPIO_Port, OUT4_Pin, x)
+#define FAN1(x) HAL_GPIO_WritePin(OUT5_GPIO_Port, OUT5_Pin, x)
+#define COMP(x) HAL_GPIO_WritePin(OUT6_GPIO_Port, OUT6_Pin, x)
+#define DEF1(x) HAL_GPIO_WritePin(OUT7_GPIO_Port, OUT7_Pin, x)
+#define DEF2(x) HAL_GPIO_WritePin(OUT8_GPIO_Port, OUT8_Pin, x)
+#define LAMP(x) HAL_GPIO_WritePin(OUT9_GPIO_Port, OUT9_Pin, x)
 
 #define LED1(x) HAL_GPIO_WritePin(LED1_GPIO_Port, LED1_Pin, x)
 
-#define IN1() HAL_GPIO_ReadPin(IN1_GPIO_Port, IN1_Pin)
-#define IN2() HAL_GPIO_ReadPin(IN2_GPIO_Port, IN2_Pin)
+#define IN1() 	HAL_GPIO_ReadPin(IN1_GPIO_Port, IN1_Pin)
+#define IN2() 	HAL_GPIO_ReadPin(IN2_GPIO_Port, IN2_Pin)
 
 #define BTN_R() HAL_GPIO_ReadPin(BTN1_GPIO_Port, BTN1_Pin)
 #define BTN_L() HAL_GPIO_ReadPin(BTN2_GPIO_Port, BTN2_Pin)
 #define BTN_K() HAL_GPIO_ReadPin(BTN3_GPIO_Port, BTN3_Pin)
+
+#define DOOR_OPEN 1
+#define DOOR_CLOSED 0
 
 /* USER CODE END PD */
 
@@ -74,7 +112,6 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-
 // CAN params
 CAN_TxHeaderTypeDef TxHeader;
 uint8_t TxData[8];
@@ -103,20 +140,99 @@ static at24cxx_handle_t hat24cxx;
 tm1650_t hdisplay;
 
 // RTC
-RTCDateTime vrtc;
+RTCDateTime date_time;
+
+// States
+Hardware_state_t hardware_state;
+System_state_t system_state;
 
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 /* USER CODE BEGIN PFP */
+uint8_t isElapsed(uint32_t start_time, uint32_t duration);
+uint32_t now();
 
+void startCompressor();
+void stopCompressor();
+void startDeFrost();
+void stopDeFrost();
+void startInteriorFans();
+void stopInteriorFans();
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 
+void startCompressor() {
+	COMP(SET);
+	hardware_state.compressor_status = 1;
+}
 
+void stopCompressor() {
+	COMP(RESET);
+	hardware_state.compressor_status = 0;
+	system_state.anti_short_cycle_flag = 1;
+	system_state.anti_short_cycle_start_time = now();
+}
+
+void startDeFrost() {
+	DEF1(SET);
+	hardware_state.defrost_fan_status = 1;
+}
+
+void stopDeFrost() {
+	DEF1(RESET);
+	hardware_state.defrost_fan_status = 0;
+}
+
+void startInteriorFans() {
+	FAN1(SET);
+	FAN2(SET);
+	FAN3(SET);
+	FAN4(SET);
+	FAN5(SET);
+	DEF2(SET);
+	hardware_state.interiour_fans_status = 1;
+}
+
+void stopInteriorFans() {
+	FAN1(RESET);
+	FAN2(RESET);
+	FAN3(RESET);
+	FAN4(RESET);
+	FAN5(RESET);
+	DEF2(RESET);
+	hardware_state.interiour_fans_status = 0;
+}
+
+void startLamp() {
+	LAMP(SET);
+	hardware_state.interiour_light_status = 1;
+}
+
+void stopLamp() {
+	LAMP(RESET);
+	hardware_state.interiour_light_status = 0;
+}
+
+uint8_t isElapsed(uint32_t start_time, uint32_t duration) {
+	uint32_t current_time = now();
+	if(current_time - start_time >= duration) {
+		return 1;
+	}
+	return 0;
+}
+
+uint32_t now() {
+	// update time
+	uint8_t err = PCF8563_GetDateTime(&date_time);
+	if(err) {
+	  Error_Handler();
+	}
+	return (date_time.Hour * date_time.Minute * date_time.Second);
+}
 
 /* USER CODE END 0 */
 
@@ -131,7 +247,7 @@ int main(void)
 	uint8_t adc_samples_count = 0;
 	uint16_t adc_result[4] = {0};
 	uint32_t adc_accumulator[4] = {0};
-	uint8_t display_counter = 0;
+//	uint8_t display_counter = 0;
 
   /* USER CODE END 1 */
 
@@ -165,15 +281,15 @@ int main(void)
   /* USER CODE BEGIN 2 */
 
   // turn off all output
-  OUT1(RESET);
-  OUT2(RESET);
-  OUT3(RESET);
-  OUT4(RESET);
-  OUT5(RESET);
-  OUT6(RESET);
-  OUT7(RESET);
-  OUT8(RESET);
-  OUT9(RESET);
+  FAN5(RESET);
+  FAN4(RESET);
+  FAN3(RESET);
+  FAN2(RESET);
+  FAN1(RESET);
+  COMP(RESET);
+  DEF1(RESET);
+  DEF2(RESET);
+  LAMP(RESET);
 
   LED1(RESET);
 
@@ -194,19 +310,6 @@ int main(void)
   canFilterConfig.SlaveStartFilterBank = 0;
 
   uint8_t res = 0;
-
-  // RTC
-
-  RTCDateTime date_time;
-  res = PCF8563_Init(&hi2c1);
-  if(res) {
-	  Error_Handler();
-  }
-//  PCF8563_SetDateTime(&date_time);
-  res = PCF8563_GetDateTime(&date_time);
-  if(res) {
-	  Error_Handler();
-  }
 
   // CAN
 
@@ -258,17 +361,15 @@ int main(void)
     config.signature = CONFIG_SIGNATURE;
     config.min_temp = CONFIG_DEF_MIN_TEMP;
     config.max_temp = CONFIG_DEF_MAX_TEMP;
-    config.sensor1_hyh = CONFIG_DEF_SEN1_HYH;
-    config.sensor1_hyl = CONFIG_DEF_SEN1_HYL;
+	config.evap_min_temp = CONFIG_DEF_EVAP_MIN_TEMP;
+	config.defrost_interval = CONFIG_DEF_DEFROST_INTERVAL;
+	config.defrost_duration = CONFIG_DEF_DEFROST_DURATION;
+	config.defrost_timeout = CONFIG_DEF_DEFROST_TIMEOUT;
+	config.anti_short_cycle_delay = CONFIG_DEF_ANTI_SHORT_CYCLE_DELAY;
+	config.door_open_alarm_delay = CONFIG_DEF_DOOR_OPEN_ALARM_DELAY;
     config.sensor1_ofs = CONFIG_DEF_SEN1_OFS;
-    config.sensor2_hyh = CONFIG_DEF_SEN2_HYH;
-    config.sensor2_hyl = CONFIG_DEF_SEN2_HYL;
     config.sensor2_ofs = CONFIG_DEF_SEN2_OFS;
-    config.sensor3_hyh = CONFIG_DEF_SEN3_HYH;
-    config.sensor3_hyl = CONFIG_DEF_SEN3_HYL;
     config.sensor3_ofs = CONFIG_DEF_SEN3_OFS;
-    config.sensor4_hyh = CONFIG_DEF_SEN4_HYH;
-    config.sensor4_hyl = CONFIG_DEF_SEN4_HYL;
     config.sensor4_ofs = CONFIG_DEF_SEN4_OFS;
     res = config_write(&hat24cxx, &config);
     if(res) {
@@ -285,29 +386,7 @@ int main(void)
       validation = 1;
     }
 
-    if(config.sensor1_hyl == 0xff || config.sensor1_hyh == 0xff || config.sensor1_hyl > config.sensor1_hyh) {
-      config.sensor1_hyh = CONFIG_DEF_SEN1_HYH;
-      config.sensor1_hyl = CONFIG_DEF_SEN1_HYL;
-      validation = 1;
-    }
-
-    if(config.sensor2_hyl == 0xff || config.sensor2_hyh == 0xff || config.sensor2_hyl > config.sensor2_hyh) {
-      config.sensor2_hyh = CONFIG_DEF_SEN2_HYH;
-      config.sensor2_hyl = CONFIG_DEF_SEN2_HYL;
-      validation = 1;
-    }
-
-    if(config.sensor3_hyl == 0xff || config.sensor3_hyh == 0xff || config.sensor3_hyl > config.sensor3_hyh) {
-      config.sensor3_hyh = CONFIG_DEF_SEN3_HYH;
-      config.sensor3_hyl = CONFIG_DEF_SEN3_HYL;
-      validation = 1;
-    }
-
-    if(config.sensor4_hyl == 0xff || config.sensor4_hyh == 0xff || config.sensor4_hyl > config.sensor4_hyh) {
-      config.sensor4_hyh = CONFIG_DEF_SEN4_HYH;
-      config.sensor4_hyl = CONFIG_DEF_SEN4_HYL;
-      validation = 1;
-    }
+    // TODO: add more validation
 
     if(validation) {
       res = config_write(&hat24cxx, &config);
@@ -323,8 +402,19 @@ int main(void)
   hdisplay.clk_pin = TM_CLK_Pin;
   hdisplay.dio_pin = TM_DATA_Pin;
   hdisplay.timer = &htim6;
-
   displayInit(&hdisplay);
+
+  // RTC
+
+  res = PCF8563_Init(&hi2c1);
+  if(res) {
+	  Error_Handler();
+  }
+  // PCF8563_SetDateTime(&date_time);
+  res = PCF8563_GetDateTime(&date_time);
+  if(res) {
+	  Error_Handler();
+  }
 
   /* USER CODE END 2 */
 
@@ -332,73 +422,158 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-	  if(can103_flag == 1) {
-		  LED1(SET);
-		  HAL_Delay(500);
-		  LED1(RESET);
-		  HAL_Delay(500);
-	  } else {
-		  inputs[0] = IN1();
-		  inputs[1] = IN2();
-		  inputs[2] = BTN_L();
-		  inputs[3] = BTN_R();
-		  inputs[4] = BTN_K();
-
-//		  HAL_Delay(500);
-	  }
-
-	  if(can104_flag == 1) {
-		  can104_flag = 0;
-
-		  TxData[0] = (uint8_t) (config.min_temp >> 8);
-		  TxData[1] = (uint8_t) (config.min_temp);
-		  TxData[2] = (uint8_t) (config.max_temp >> 8);
-		  TxData[3] = (uint8_t) (config.max_temp);
-		  TxHeader.DLC = 4;
-
-		  res = HAL_CAN_AddTxMessage(&hcan1, &TxHeader, TxData, &TxMailbox);
-		  if(res != HAL_OK) {
-			  Error_Handler();
-		  }
-
-	  }
-
+	  // Temperature reading
 	  if(adc_done_flag == 1) {
 		  if(adc_samples_count < 10) {
 			  adc_samples_count++;
+			  // fill accumulator array
 			  for(uint8_t i = 0; i < 4; i++) {
 				  adc_accumulator[i] += ADC_DMA_RAW[i];
 			  }
 		  } else {
+			  // fill values array
 			  for(uint8_t i = 0; i < 4; i++) {
 				  adc_result[i] = NTC_ADC2Temperature((uint16_t)adc_accumulator[i] / 10);
 			  }
+			  // clear accumulator array
 			  for(uint8_t i = 0; i < 4; i++) {
 				  adc_accumulator[i] = 0;
 			  }
-
+			  // update hardware state
+			  hardware_state.interiour_temperature = ((adc_result[0] + adc_result[1] + adc_result[2]) / 3);
+			  hardware_state.evap_temperature = adc_result[3];
+			  // reset counter
 			  adc_samples_count = 0;
 		  }
+		  // drop conversion flag
 		  adc_done_flag = 0;
+		  // start new conversion
 		  HAL_ADC_Start_DMA(&hadc1, ADC_DMA_RAW, 4);
 	  }
 
-	  if(inputs[2] == 0) {
-		  displayFloat((float)(config.min_temp / 10.0), 1);
+	  // set flags
+
+	  // Door opened
+	  if(IN1() == DOOR_OPEN && hardware_state.door_status == DOOR_CLOSED) {
+		  system_state.door_open_start_time = now();
+		  hardware_state.door_status = DOOR_OPEN;
 	  }
-	  else if(inputs[3] == 0) {
-		  displayFloat((float)(config.max_temp / 10.0), 1);
+
+	  // Door closed
+	  if(hardware_state.door_status == DOOR_OPEN && IN1() == DOOR_CLOSED) {
+		  hardware_state.door_status = DOOR_CLOSED;
 	  }
-	  else {
-		  displayInt(display_counter);
-		  HAL_Delay(1000);
-		  displayFloat((float)(adc_result[display_counter] / 10.0), 1);
-		  HAL_Delay(1000);
-		  display_counter++;
-		  if(display_counter > 3) {
-			  display_counter = 0;
-		  }
+
+	  // Door open timeout
+	  if(hardware_state.door_status == DOOR_OPEN
+			  && isElapsed(system_state.door_open_start_time, config.door_open_alarm_delay)) {
+		  system_state.long_time_door_open_flag = 1;
 	  }
+
+	  // Anti short cycle flag reset
+	  if(system_state.anti_short_cycle_flag
+			  && isElapsed(system_state.anti_short_cycle_start_time, config.anti_short_cycle_delay)) {
+		  system_state.anti_short_cycle_flag = 0;
+	  }
+
+	  // De-Frost event set
+	  if(hardware_state.evap_temperature <= config.evap_min_temp
+			  && system_state.fsm_state == EVENT_DEFROST
+			  && system_state.event_defrost_flag == 0) {
+		  system_state.event_defrost_flag = 1;
+	  }
+
+	  // De-Frost event reset
+	  if(system_state.event_defrost_flag
+			  && system_state.fsm_state == EVENT_DEFROST
+			  && hardware_state.evap_temperature >= config.evap_min_temp) {
+		  system_state.event_defrost_flag = 0;
+	  }
+
+	  // De-Frost event timeout
+	  if(system_state.event_defrost_flag
+			  && system_state.fsm_state == EVENT_DEFROST
+			  && isElapsed(system_state.defrost_start_time, config.defrost_timeout)
+	  	  	  && hardware_state.evap_temperature <= config.evap_min_temp) {
+		  system_state.long_time_defrost_flag = 1;
+	  }
+
+	  // Periodic De-Frost set
+	  if(system_state.periodic_defrost_flag == 0
+			  && isElapsed(system_state.last_defrost_time, config.defrost_interval)) {
+		  system_state.periodic_defrost_flag = 1;
+	  }
+
+	  // Periodic De-Frost reset
+	  if(system_state.periodic_defrost_flag
+			  && system_state.fsm_state == PERIODIC_DEFROST
+			  && isElapsed(system_state.defrost_start_time, config.defrost_duration)) {
+		  system_state.periodic_defrost_flag = 0;
+		  system_state.last_defrost_time = now();
+	  }
+
+	  // switch states
+
+	  if(system_state.event_defrost_flag
+			  && system_state.fsm_state != MAINTENANCE
+			  && system_state.fsm_state != OPENED_DOOR) {
+		  system_state.fsm_state = EVENT_DEFROST;
+	  }
+
+	  if(system_state.periodic_defrost_flag
+			  && system_state.fsm_state != MAINTENANCE
+			  && system_state.fsm_state != OPENED_DOOR
+			  && system_state.fsm_state != EVENT_DEFROST
+			  ) {
+		  system_state.fsm_state = PERIODIC_DEFROST;
+	  }
+
+	  if(hardware_state.door_status == DOOR_OPEN
+			  && system_state.fsm_state != MAINTENANCE) {
+		  system_state.fsm_state = OPENED_DOOR;
+	  }
+
+
+	  switch (system_state.fsm_state) {
+		case NORMAL:
+			stopLamp();
+			startInteriorFans();
+			if(hardware_state.interiour_temperature >= config.max_temp) {
+				startCompressor();
+			}
+			if(hardware_state.interiour_temperature <= config.min_temp) {
+				stopCompressor();
+			}
+			break;
+		case OPENED_DOOR:
+			startLamp();
+			stopCompressor();
+			stopInteriorFans();
+			stopDeFrost();
+			break;
+		case PERIODIC_DEFROST:
+			stopLamp();
+			stopCompressor();
+			startInteriorFans();
+			startDeFrost();
+			system_state.defrost_start_time = now();
+			break;
+		case EVENT_DEFROST:
+			stopLamp();
+			stopCompressor();
+			startInteriorFans();
+			startDeFrost();
+			system_state.defrost_start_time = now();
+			break;
+		case MAINTENANCE:
+			stopLamp();
+			stopCompressor();
+			stopInteriorFans();
+			stopDeFrost();
+			break;
+		default:
+			break;
+	}
 
     /* USER CODE END WHILE */
 
