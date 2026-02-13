@@ -75,6 +75,9 @@ typedef struct
 	uint8_t		DayOfWeek;
 }RTCDateTime;
 
+uint8_t bcd2dec(uint8_t BCD);
+uint8_t dec2bcd(uint8_t DEC);
+
 uint8_t PCF8563_TEST1Enable(uint8_t Enable);
 uint8_t PCF8563_STOPEnable(uint8_t Enable);
 uint8_t PCF8563_TESTCEnable(uint8_t Enable);

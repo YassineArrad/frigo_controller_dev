@@ -12,18 +12,18 @@
 #include "at24cxxx.h"
 
 #define CONFIG_BASE_ADDR					0x00
-#define CONFIG_SIGNATURE					'#'
+#define CONFIG_SIGNATURE					'/'
 
-#define CONFIG_DEF_MIN_TEMP					20 				// 2.0 degC
-#define CONFIG_DEF_MAX_TEMP					80 				// 8.0 degC
+#define CONFIG_DEF_MIN_TEMP					240 				// 2.0 degC
+#define CONFIG_DEF_MAX_TEMP					300 				// 8.0 degC
 
-#define CONFIG_DEF_EVAP_MIN_TEMP			0				// 0.0 degC
-#define CONFIG_DEF_DEFROST_INTERVAL			(3 * 60 * 60)	// 3h
-#define CONFIG_DEF_DEFROST_DURATION			(5 * 60)		// 5min
-#define CONFIG_DEF_DEFROST_TIMEOUT			(10 * 60)		// 10min
-#define CONFIG_DEF_ANTI_SHORT_CYCLE_DELAY	(3 * 60)		// 3min
+#define CONFIG_DEF_EVAP_MIN_TEMP			230				// 0.0 degC
+#define CONFIG_DEF_DEFROST_INTERVAL			(5 * 60) // (3 * 60 * 60)	// 3h
+#define CONFIG_DEF_DEFROST_DURATION			60 // (5 * 60)		// 5min
+#define CONFIG_DEF_DEFROST_TIMEOUT			60 // (10 * 60)		// 10min
+#define CONFIG_DEF_ANTI_SHORT_CYCLE_DELAY	30 // (3 * 60)		// 3min
 
-#define CONFIG_DEF_DOOR_OPEN_ALARM_DELAY	(5 * 60)		// 5min
+#define CONFIG_DEF_DOOR_OPEN_ALARM_DELAY	30 // (5 * 60)		// 5min
 
 #define CONFIG_DEF_SEN1_OFS 				0				// 0.0 degC
 #define CONFIG_DEF_SEN2_OFS 				0				// 0.0 degC
